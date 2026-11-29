@@ -7,7 +7,8 @@
 //   - a drop back on the series default slot resets the occurrence to `active`
 //     (ResetOccurrence), anything else moves it (OverrideOccurrence).
 
-import { formatTime, toDateKey } from './weekView.js'
+import { formatTime, escapeHTML, toDateKey } from './weekView.js'
+import { hexToRgba, normalizeHex } from './calendarColors.js'
 
 // Binding names, so the components and the tests agree on the contract.
 export const DRAG_BINDINGS = {
@@ -61,13 +62,43 @@ export function menuItemsFor(occurrence) {
   })
 }
 
+// eventChipHTML is the inside of one event slip: time, title, and the 只读
+// stamp of an external calendar. One line, always ellipsised — a 30-minute slot
+// is 27px tall, so a second line would be clipped mid-glyph.
+export function eventChipHTML({ timeText = '' } = {}, occurrence, { external = false } = {}) {
+  const title = escapeHTML(occurrence && occurrence.title ? occurrence.title : '')
+  const time = escapeHTML(timeText || '')
+  const timePart = time ? `<span class="ol-chip-time">${time}</span>` : ''
+  const readPart = external ? '<span class="ol-chip-read">只读</span>' : ''
+  // The native tooltip always carries the full text, so a narrow lane can
+  // ellipsise the slip without hiding what the event is.
+  const tooltip = [timeText, occurrence && occurrence.title, external ? '只读' : '']
+    .filter(Boolean)
+    .join(' · ')
+  return (
+    `<div class="ol-chip" title="${escapeHTML(tooltip)}">` +
+    timePart +
+    `<span class="ol-chip-title">${title}</span>` +
+    readPart +
+    '</div>'
+  )
+}
+
 // toCalendarEvent maps one OccurrenceView to a FullCalendar event input.
-export function toCalendarEvent(occurrence) {
+//
+// `color` is the swatch of the calendar the event came from. A local plan is
+// always painted with the one ink of the app (it is the thing you own); an
+// external event carries its own calendar's colour, so the week shows WHERE an
+// event lives instead of one grey read-only mass. FullCalendar applies
+// backgroundColor/borderColor inline, which is why the rail survives the theme
+// switch while the text colour still comes from CSS.
+export function toCalendarEvent(occurrence, { color = '' } = {}) {
   const external = isExternalOccurrence(occurrence)
   const flags = external ? EXTERNAL_EVENT_FLAGS : LOCAL_EVENT_FLAGS
   const classes = external ? ['ol-event', 'ol-event-external'] : ['ol-event', 'ol-event-local']
   if (!external && occurrence.status === 'overridden') classes.push('ol-event-overridden')
-  return {
+  const swatch = external ? normalizeHex(color) : ''
+  const event = {
     id: occurrence.id,
     title: occurrence.title,
     start: occurrence.startMs,
@@ -80,8 +111,14 @@ export function toCalendarEvent(occurrence) {
       occurrence,
       readOnly: external,
       status: occurrence.status,
+      calendarColor: swatch,
     },
   }
+  if (swatch) {
+    event.backgroundColor = hexToRgba(swatch, 0.14)
+    event.borderColor = swatch
+  }
+  return event
 }
 
 function defineEnd(occurrence) {
@@ -104,6 +141,10 @@ export function isDefaultSlot(occurrence, { startMs, endMs, allDay }) {
 }
 
 // dropIntent decides which binding a drag must call and with which payload.
+//
+// An all-day plan dropped INTO the timed grid becomes a 30-minute block: keeping
+// FullCalendar's 24h end would turn "季度总结" into an all-day-long meeting at
+// 14:00. Timed → all-day keeps the whole day, as the all-day row means.
 export function dropIntent(occurrence, next) {
   const startMs = Number(next.startMs)
   const endMs = Number(next.endMs)
@@ -112,7 +153,11 @@ export function dropIntent(occurrence, next) {
     return { method: null, reason: 'missing-start' }
   }
   // An all-day drop without an end still occupies exactly one day.
-  const resolvedEnd = Number.isFinite(endMs) && endMs > startMs ? endMs : startMs + 24 * 60 * 60 * 1000
+  let resolvedEnd =
+    Number.isFinite(endMs) && endMs > startMs ? endMs : startMs + 24 * 60 * 60 * 1000
+  if (!allDay && occurrence && occurrence.allDay) {
+    resolvedEnd = startMs + DEFAULT_DURATION_MINUTES * 60 * 1000
+  }
   if (isDefaultSlot(occurrence, { startMs, endMs: resolvedEnd, allDay })) {
     return { method: DRAG_BINDINGS.reset, args: [occurrence.id] }
   }

@@ -13,10 +13,13 @@ import {
   MENU_ITEMS,
   createDraftFromClick,
   dropIntent,
+  eventChipHTML,
   isDefaultSlot,
   menuItemsFor,
   toCalendarEvent,
 } from '../src/lib/calendarModel.js'
+import { calendarColorMap, hexToRgba, swatchForCalendar } from '../src/lib/calendarColors.js'
+import { dayLoads } from '../src/lib/weekView.js'
 
 const T0 = new Date(2026, 2, 4, 9, 0, 0).getTime() // 2026-03-04 09:00 local
 const HALF_HOUR = 30 * 60 * 1000
@@ -310,4 +313,147 @@ test('the visible range is reported back so the store can fetch it', () => {
   const end = new Date(2026, 2, 9)
   options.datesSet({ view: { currentStart: start, currentEnd: end } })
   assert.deepEqual(calls, [{ name: 'range', range: { startMs: start.getTime(), endMs: end.getTime() } }])
+})
+
+// ------------------------------------------------- calendar colours (iCloud)
+
+test('an external event wears the colour of its calendar', () => {
+  const event = toCalendarEvent(externalOccurrence, { color: '#1BADF8' })
+  assert.equal(event.extendedProps.calendarColor, '#1badf8')
+  assert.equal(event.borderColor, '#1badf8') // the 3px rail
+  assert.equal(event.backgroundColor, 'rgba(27, 173, 248, 0.14)') // the soft wash
+
+  // Without a colour nothing is painted inline: the CSS chip takes over.
+  const plain = toCalendarEvent(externalOccurrence)
+  assert.equal(plain.backgroundColor, undefined)
+  assert.equal(plain.extendedProps.calendarColor, '')
+
+  // A local plan is always the one ink of the app, never a calendar colour.
+  const local = toCalendarEvent(localOccurrence, { color: '#1badf8' })
+  assert.equal(local.backgroundColor, undefined)
+  assert.equal(local.borderColor, undefined)
+})
+
+test('the option factory resolves the calendar colour from the id', () => {
+  const options = buildCalendarOptions({
+    occurrences: [externalOccurrence],
+    calendarColors: { 'cal-1': '#ff2968' },
+  })
+  const event = options.events[0]
+  assert.equal(event.borderColor, '#ff2968')
+
+  // A calendar that is missing from the map still gets its stable fallback.
+  const fallback = buildCalendarOptions({ occurrences: [externalOccurrence] }).events[0]
+  assert.equal(fallback.borderColor, swatchForCalendar('cal-1', ''))
+})
+
+test('calendarColorMap is defensive and never paints garbage', () => {
+  assert.deepEqual(calendarColorMap(null), {})
+  assert.deepEqual(calendarColorMap('nope'), {})
+  const map = calendarColorMap([
+    { id: 'a', color: '#FF2968FF' }, // not a hex the UI accepts → fallback
+    { id: 'b', color: '#1BADF8' },
+    { id: 'c', color: 'red' },
+    null,
+    { color: '#123456' }, // no id → skipped
+  ])
+  assert.equal(map.b, '#1badf8')
+  assert.equal(map.a, swatchForCalendar('a', ''))
+  assert.equal(map.c, swatchForCalendar('c', ''))
+  assert.equal(Object.keys(map).length, 3)
+
+  // Stable across calls: the same calendar never changes swatch by accident.
+  assert.equal(swatchForCalendar('x', ''), swatchForCalendar('x', ''))
+  assert.equal(swatchForCalendar('x', '#abc'), '#aabbcc')
+  assert.equal(hexToRgba('#abc', 0.2), 'rgba(170, 187, 204, 0.2)')
+  assert.equal(hexToRgba('', 0.2), '')
+})
+
+test('the day header is rendered with the load strip of that day', () => {
+  const start = new Date(2026, 2, 4, 9, 0, 0).getTime()
+  const occurrences = [
+    { ...localOccurrence, startMs: start, endMs: start + 2 * 3600 * 1000 },
+    { ...localOccurrence, id: 'occ-2', startMs: start, endMs: start + 3600 * 1000 },
+  ]
+  const options = buildCalendarOptions({ occurrences, loads: dayLoads(occurrences) })
+  const html = options.dayHeaderContent({ date: new Date(2026, 2, 4), isToday: true }).html
+  assert.match(html, /class="ol-day is-today"/)
+  assert.match(html, /周三/)
+  assert.match(html, /已排 3h/)
+  assert.match(html, /width:100%/)
+
+  // Without loads the header still renders (empty bar).
+  const bare = buildCalendarOptions().dayHeaderContent({ date: new Date(2026, 2, 5) }).html
+  assert.match(bare, /width:0%/)
+  assert.doesNotMatch(bare, /is-today/)
+})
+
+test('the event slip is one line: time, escaped title, 只读 stamp', () => {
+  const html = eventChipHTML({ timeText: '09:00' }, { title: '更新净值' }, { external: false })
+  assert.match(html, /class="ol-chip-time">09:00</)
+  assert.match(html, /class="ol-chip-title">更新净值</)
+  assert.doesNotMatch(html, /ol-chip-read/)
+
+  const external = eventChipHTML({ timeText: '08:30' }, { title: '晨会' }, { external: true })
+  assert.match(external, /class="ol-chip-read">只读</)
+
+  // A title can never inject markup.
+  const evil = eventChipHTML({ timeText: '' }, { title: '<img src=x onerror=alert(1)>' })
+  assert.equal(evil.includes('<img'), false)
+  assert.match(evil, /&lt;img/)
+
+  // All-day events carry no clock text, and a missing occurrence is empty.
+  assert.doesNotMatch(eventChipHTML({}, { title: '季度总结' }), /ol-chip-time/)
+  assert.match(eventChipHTML({}, null), /class="ol-chip"/)
+})
+
+test('an all-day plan dropped into the grid becomes a 30-minute block', () => {
+  const allDay = {
+    ...localOccurrence,
+    allDay: true,
+    startMs: new Date(2026, 2, 4).getTime(),
+    endMs: new Date(2026, 2, 5).getTime(),
+    defaultStartMs: new Date(2026, 2, 4).getTime(),
+    defaultEndMs: new Date(2026, 2, 5).getTime(),
+  }
+  const start = new Date(2026, 2, 5, 14, 0, 0)
+  // FullCalendar reports a 24h span for an event that used to be all-day.
+  const intent = dropIntent(allDay, {
+    startMs: start.getTime(),
+    endMs: start.getTime() + 24 * 3600 * 1000,
+    allDay: false,
+  })
+  assert.equal(intent.method, DRAG_BINDINGS.override)
+  assert.deepEqual(intent.args[1], {
+    startMs: start.getTime(),
+    endMs: start.getTime() + 30 * 60 * 1000,
+    allDay: false,
+  })
+
+  // The whole way through the option factory, too.
+  const { calls, handlers } = stubHandlers()
+  const options = buildCalendarOptions({ occurrences: [allDay], handlers })
+  options.eventDrop({
+    event: {
+      extendedProps: { occurrence: allDay },
+      start: start,
+      end: new Date(start.getTime() + 24 * 3600 * 1000),
+      allDay: false,
+    },
+    revert: () => calls.push({ name: 'revert' }),
+  })
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0].name, 'override')
+  assert.equal(calls[0].payload.allDay, false)
+  assert.equal(calls[0].payload.endMs - calls[0].payload.startMs, 30 * 60 * 1000)
+
+  // A timed plan dropped onto the all-day row still takes the whole day.
+  const timed = dropIntent(localOccurrence, {
+    startMs: new Date(2026, 2, 5).getTime(),
+    endMs: new Date(2026, 2, 6).getTime(),
+    allDay: true,
+  })
+  assert.equal(timed.method, DRAG_BINDINGS.override)
+  assert.equal(timed.args[1].allDay, true)
+  assert.equal(timed.args[1].endMs - timed.args[1].startMs, 24 * 3600 * 1000)
 })

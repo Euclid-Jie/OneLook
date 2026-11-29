@@ -30,7 +30,11 @@ export function ImportSPRules():Promise<main.ImportResult>;
 
 export function ListProjects():Promise<Array<main.ProjectView>>;
 
+export function ListSeries():Promise<Array<main.SeriesSummary>>;
+
 export function LoadCalendars(arg1:string):Promise<Array<main.CalendarView>>;
+
+export function OpenMeetingURL(arg1:string):Promise<void>;
 
 export function OverrideOccurrence(arg1:string,arg2:main.OverrideRequest):Promise<main.OccurrenceView>;
 
@@ -41,6 +45,8 @@ export function ResetOccurrence(arg1:string):Promise<main.OccurrenceView>;
 export function RestoreOccurrence(arg1:string):Promise<main.OccurrenceView>;
 
 export function SaveSettings(arg1:main.Settings):Promise<void>;
+
+export function SetCalendarColor(arg1:string,arg2:string):Promise<Array<main.CalendarView>>;
 
 export function ShowWindow():Promise<void>;
 

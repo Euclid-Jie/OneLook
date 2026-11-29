@@ -52,8 +52,8 @@ func TestProjectMigrationUpgradeV2ToV3(t *testing.T) {
 	}
 	defer upgraded.Close()
 
-	if v, err := upgraded.SchemaVersion(); err != nil || v != 3 {
-		t.Fatalf("version after upgrade = %d, %v; want 3", v, err)
+	if v, err := upgraded.SchemaVersion(); err != nil || v != SchemaVersion {
+		t.Fatalf("version after upgrade = %d, %v; want %d", v, err, SchemaVersion)
 	}
 	if !columnsOf(t, upgraded, "series")["project_id"] {
 		t.Fatal("series.project_id was not added by migration 3")

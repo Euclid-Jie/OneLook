@@ -17,6 +17,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import {
   LOCAL_CALENDAR,
   LOCAL_CALENDAR_ID,
+  calendarSwatch,
   isSidebarCalendar,
   sidebarCalendarBadge,
   sidebarCalendarLabel,
@@ -104,6 +105,20 @@ test('sidebar row helpers never render an empty label', () => {
   assert.equal(sidebarCalendarBadge(WECOM_READ), '只读')
 })
 
+test('a calendar row always has a colour: server value, else a stable fallback', () => {
+  // 本地计划 is painted with the ink of the local plans themselves.
+  assert.equal(calendarSwatch(LOCAL_CALENDAR), 'var(--ol-ink)')
+  // The server colour wins (iCloud sends one once discovery asks the Apple ns).
+  assert.equal(calendarSwatch(ICLOUD_READ), '#34a853')
+  // WeCom publishes none: the fallback is stable, not random.
+  assert.match(calendarSwatch({ id: 'wecom-9', source: 'wecom', color: '' }), /^#[0-9a-f]{6}$/)
+  assert.equal(
+    calendarSwatch({ id: 'wecom-9', source: 'wecom', color: '' }),
+    calendarSwatch({ id: 'wecom-9', source: 'wecom', color: 'red' }),
+  )
+  assert.match(calendarSwatch(null), /^#[0-9a-f]{6}$/)
+})
+
 test('the store exposes the filtered sidebar list next to the full calendar list', async () => {
   const calls = []
   globalThis.go = {
@@ -137,6 +152,13 @@ test('the store exposes the filtered sidebar list next to the full calendar list
     assert.deepEqual(store.sidebarCalendars.map((c) => c.id), [LOCAL_CALENDAR_ID, 'wecom-1', 'icloud-2'])
     assert.equal(store.calendars.length, 4)
     assert.equal(store.sidebarCalendars.length, 3)
+    // The week grid paints external events with the same swatches.
+    assert.deepEqual(store.calendarColors, {
+      'wecom-1': '#2f6fed',
+      'icloud-sp-sync': '#fbbc04',
+      'icloud-2': '#34a853',
+      'icloud-3': '#ea4335',
+    })
 
     // Saving settings refreshes GetCalendars + GetOccurrences immediately.
     const before = calls.length
@@ -153,6 +175,7 @@ test('App.vue renders the filtered list, SettingsDialog keeps the full one', () 
   const app = src('src', 'App.vue')
   assert.match(app, /v-for="cal in store\.sidebarCalendars"/)
   assert.doesNotMatch(app, /v-for="cal in store\.calendars"/)
+  assert.match(app, /calendarSwatch\(cal\)/)
   assert.match(app, /@saved="onSettingsSaved"/)
   assert.match(app, /async function onSettingsSaved\(\)[\s\S]{0,160}store\.loadSidebar\(\)/)
 

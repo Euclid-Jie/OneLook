@@ -32,7 +32,10 @@ test('the store calls every planned binding by name', () => {
     'TriggerSync',
     'GetSyncStatus',
     'GetCalendars',
+    'SetCalendarColor',
     'LoadCalendars',
+    'ListSeries',
+    'OpenMeetingURL',
     'SaveSettings',
     'GetSettings',
     'TestConnection',
@@ -60,9 +63,9 @@ test('App.vue dispatches the five-item menu to the right actions', () => {
   // External events open the read-only detail.
   assert.match(app, /@open-detail="detail = \$event"/)
   // Batch 2: the "已跳过" panel is wired to the store, not to the week view.
-  // Scope extension (v3 projects): the list follows the project filter, so it
-  // reads the filtered getter instead of the raw state.
-  assert.match(app, /:items="store\.visibleSkipped"/)
+  // Scope extension (v3 projects): a project is an archive, so the list is the
+  // full week list and never a filtered view.
+  assert.match(app, /:items="store\.skipped"/)
   assert.match(app, /store\.restoreSkipped\(id\)/)
 })
 
@@ -142,13 +145,15 @@ test('the external detail dialog shows the venue and the description (Bug A)', (
   assert.match(dialog, /<dt v-if="occurrence\.location">地址<\/dt>/)
   assert.match(dialog, /<dd v-if="occurrence\.location">\{\{ occurrence\.location \}\}<\/dd>/)
 
-  // The external body is a DESCRIPTION, not a local note.
-  assert.match(dialog, /<dt v-if="occurrence\.notes">描述<\/dt>/)
-  assert.match(dialog, /<dd v-if="occurrence\.notes">\{\{ occurrence\.notes \}\}<\/dd>/)
+  // The external body is a DESCRIPTION, not a local note. When a Tencent
+  // Meeting is extracted the description keeps only the non-meeting lines.
+  assert.match(dialog, /<dt v-if="bodyNotes">描述<\/dt>/)
+  assert.match(dialog, /<dd v-if="bodyNotes">\{\{ bodyNotes \}\}<\/dd>/)
+  assert.match(dialog, /stripMeetingDetails\(props\.occurrence\.notes\)/)
 
   // Empty values must not leave a bare label row behind.
   assert.match(dialog, /<dt v-if="occurrence\.location">/, 'an empty venue must not render the 地址 label')
-  assert.match(dialog, /<dt v-if="occurrence\.notes">/, 'an empty description must not render the 描述 label')
+  assert.match(dialog, /<dt v-if="bodyNotes">/, 'an empty description must not render the 描述 label')
   assert.equal(/<dt[^>]*>备注<\/dt>/.test(dialog), false, 'external events have no 备注 row anymore')
 
   // The local edit dialog keeps its own wording: only the read-only detail

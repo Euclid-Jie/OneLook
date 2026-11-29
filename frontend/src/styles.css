@@ -1,22 +1,26 @@
-/* OneLook — compact desktop layout.
+/* OneLook — a measuring instrument for the week.
  *
- * One look at a week, no full-screen window (default 1100x720). Everything is
- * driven by the design tokens below: colors, radii, shadows, spacing and the
- * three layout sizes (toolbar 44px, sidebar 160/40px, all-day row 28px). A theme
- * switch (light / dark / system) only flips the `:root` token block, so no UI
- * framework and no theme library is involved.
+ * The window is 1100x720 (min 900x600) and the page has one job: read the week
+ * and move a plan in two seconds. The visual language is a timetable / drafting
+ * sheet: cool sage paper, hairline rules, tabular numerals, one ink for the
+ * plans you own and one signal colour for "now". Every colour, size and radius
+ * below is a token, so light / dark only swaps one :root block.
  */
 
 :root {
   color-scheme: light;
-  font-family: 'Segoe UI', 'Microsoft YaHei', system-ui, sans-serif;
+  /* Bahnschrift is a DIN derivative shipped with Windows 10+: dates, counts and
+   * the wordmark use it; Chinese glyphs fall through to YaHei. */
+  --ol-font-display: 'Bahnschrift', 'Segoe UI Semibold', 'Microsoft YaHei UI', sans-serif;
+  --ol-font-ui: 'Microsoft YaHei UI', 'Microsoft YaHei', 'Segoe UI', system-ui, sans-serif;
+  --ol-font-mono: 'Cascadia Mono', 'Consolas', 'Microsoft YaHei UI', monospace;
 
   /* ---- type ---- */
   --ol-font-size: 13px;
-  --ol-line-height: 1.35;
+  --ol-line-height: 1.4;
   --ol-font-size-small: 12px;
   --ol-font-size-week: 12px; /* week grid cells */
-  --ol-font-size-tiny: 11px;
+  --ol-font-size-tiny: 10px;
 
   /* ---- spacing (4 / 8 / 12) ---- */
   --ol-space-1: 4px;
@@ -24,106 +28,110 @@
   --ol-space-3: 12px;
 
   /* ---- layout ---- */
-  --ol-toolbar-height: 44px;
-  --ol-sidebar-width: 160px;
-  --ol-sidebar-collapsed: 40px;
+  --ol-toolbar-height: 48px;
+  --ol-sidebar-width: 188px;
+  --ol-sidebar-collapsed: 44px;
   --ol-allday-height: 28px;
 
-  /* ---- colors ---- */
-  --ol-bg: #f4f6f9;
-  --ol-surface: #ffffff;
-  --ol-surface-2: #f7f8fa;
-  --ol-surface-3: #eef1f6;
-  --ol-border: #dde1e8;
-  --ol-border-soft: #eef1f5;
-  --ol-text: #1d2129;
-  --ol-text-muted: #6b7280;
-  --ol-text-faint: #9aa3b2;
-  --ol-accent: #2f6fed;
-  --ol-accent-weak: #eef2ff;
-  --ol-accent-text: #ffffff;
-  --ol-danger: #d6363b;
-  --ol-danger-weak: #fde8e8;
-  --ol-danger-text: #9b1c1c;
-  --ol-warn-weak: #fff7e6;
-  --ol-warn-text: #8a5a00;
-  --ol-warn-border: #f5c26b;
-  --ol-local-event: #2f6fed;
-  --ol-readonly-bg: #eef1f6;
-  --ol-readonly-border: #c3cbd8;
-  --ol-readonly-text: #4a5464;
+  /* ---- paper & ink ---- */
+  --ol-paper: #edf0ec;
+  --ol-surface: #fbfcfa;
+  --ol-surface-2: #e6ebe5;
+  --ol-surface-3: #d9e0d9;
+  --ol-rule: #ccd5cc;
+  --ol-rule-soft: #e0e6df;
+  --ol-ink: #141a18;
+  --ol-ink-2: #4c5a53;
+  --ol-ink-3: #7c8a83;
+  --ol-signal: #b5431b;
+  --ol-signal-wash: #f6e5da;
+  --ol-today-wash: rgba(181, 67, 27, 0.05);
+  --ol-danger: #9e2b22;
+  --ol-danger-wash: #f7e1de;
+  --ol-danger-text: #7f1f18;
+  --ol-warn-text: #7a5500;
+  --ol-warn-wash: #f6ecd4;
+  --ol-warn-border: #e0c98a;
+  --ol-focus: #b5431b;
+
+  /* ---- plans & read-only calendars ---- */
+  --ol-event-local-bg: #141a18;
+  --ol-event-local-text: #f7faf6;
+  --ol-load-fill: #4c5a53;
 
   /* ---- shape ---- */
-  --ol-radius-sm: 4px;
-  --ol-radius: 6px;
-  --ol-radius-lg: 10px;
-  --ol-shadow-1: 0 1px 2px rgba(15, 23, 42, 0.06);
-  --ol-shadow-2: 0 10px 24px rgba(15, 23, 42, 0.16);
-  --ol-shadow-3: 0 18px 44px rgba(15, 23, 42, 0.22);
+  --ol-radius-sm: 1px;
+  --ol-radius: 2px;
+  --ol-radius-lg: 4px;
+  --ol-shadow-1: 0 1px 0 rgba(20, 26, 24, 0.05);
+  --ol-shadow-2: 0 10px 26px rgba(20, 26, 24, 0.16);
+  --ol-shadow-3: 0 22px 60px rgba(20, 26, 24, 0.24);
 
+  font-family: var(--ol-font-ui);
   font-size: var(--ol-font-size);
   line-height: var(--ol-line-height);
 }
 
 /* Dark tokens apply when the setting says so, or when the system is dark and
- * the setting says "system". `light` always wins. */
+ * the setting says "system". `light` always wins. The local plans invert: light
+ * ink on dark paper, so they stay the loudest thing in the grid. */
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --ol-bg: #16181d;
-  --ol-surface: #1d2027;
-  --ol-surface-2: #23262e;
-  --ol-surface-3: #282c35;
-  --ol-border: #2c313a;
-  --ol-border-soft: #262a32;
-  --ol-text: #e6e8ee;
-  --ol-text-muted: #9aa3b2;
-  --ol-text-faint: #7b8494;
-  --ol-accent: #6c9bff;
-  --ol-accent-weak: #22304d;
-  --ol-accent-text: #0b1020;
-  --ol-danger: #f0646a;
-  --ol-danger-weak: #40222a;
-  --ol-danger-text: #ffc9c9;
-  --ol-warn-weak: #2f2a1c;
-  --ol-warn-text: #f1d38a;
-  --ol-warn-border: #6b5620;
-  --ol-local-event: #3d7bf5;
-  --ol-readonly-bg: #2a2f38;
-  --ol-readonly-border: #3d434e;
-  --ol-readonly-text: #c3cad6;
-  --ol-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4);
-  --ol-shadow-2: 0 10px 24px rgba(0, 0, 0, 0.45);
-  --ol-shadow-3: 0 18px 44px rgba(0, 0, 0, 0.55);
+  --ol-paper: #101413;
+  --ol-surface: #171c1a;
+  --ol-surface-2: #1f2623;
+  --ol-surface-3: #2a322e;
+  --ol-rule: #2d3631;
+  --ol-rule-soft: #232b27;
+  --ol-ink: #e9eee9;
+  --ol-ink-2: #a8b4ad;
+  --ol-ink-3: #7c8982;
+  --ol-signal: #e4663a;
+  --ol-signal-wash: #291f1a;
+  --ol-today-wash: rgba(228, 102, 58, 0.07);
+  --ol-danger: #f07167;
+  --ol-danger-wash: #33201f;
+  --ol-danger-text: #ffc4bf;
+  --ol-warn-text: #e3b45c;
+  --ol-warn-wash: #2c2617;
+  --ol-warn-border: #5f4f24;
+  --ol-focus: #ff8a5c;
+  --ol-event-local-bg: #e9eee9;
+  --ol-event-local-text: #101413;
+  --ol-load-fill: #a8b4ad;
+  --ol-shadow-1: 0 1px 0 rgba(0, 0, 0, 0.35);
+  --ol-shadow-2: 0 10px 26px rgba(0, 0, 0, 0.5);
+  --ol-shadow-3: 0 22px 60px rgba(0, 0, 0, 0.62);
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     color-scheme: dark;
-    --ol-bg: #16181d;
-    --ol-surface: #1d2027;
-    --ol-surface-2: #23262e;
-    --ol-surface-3: #282c35;
-    --ol-border: #2c313a;
-    --ol-border-soft: #262a32;
-    --ol-text: #e6e8ee;
-    --ol-text-muted: #9aa3b2;
-    --ol-text-faint: #7b8494;
-    --ol-accent: #6c9bff;
-    --ol-accent-weak: #22304d;
-    --ol-accent-text: #0b1020;
-    --ol-danger: #f0646a;
-    --ol-danger-weak: #40222a;
-    --ol-danger-text: #ffc9c9;
-    --ol-warn-weak: #2f2a1c;
-    --ol-warn-text: #f1d38a;
-    --ol-warn-border: #6b5620;
-    --ol-local-event: #3d7bf5;
-    --ol-readonly-bg: #2a2f38;
-    --ol-readonly-border: #3d434e;
-    --ol-readonly-text: #c3cad6;
-    --ol-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4);
-    --ol-shadow-2: 0 10px 24px rgba(0, 0, 0, 0.45);
-    --ol-shadow-3: 0 18px 44px rgba(0, 0, 0, 0.55);
+    --ol-paper: #101413;
+    --ol-surface: #171c1a;
+    --ol-surface-2: #1f2623;
+    --ol-surface-3: #2a322e;
+    --ol-rule: #2d3631;
+    --ol-rule-soft: #232b27;
+    --ol-ink: #e9eee9;
+    --ol-ink-2: #a8b4ad;
+    --ol-ink-3: #7c8982;
+    --ol-signal: #e4663a;
+    --ol-signal-wash: #291f1a;
+    --ol-today-wash: rgba(228, 102, 58, 0.07);
+    --ol-danger: #f07167;
+    --ol-danger-wash: #33201f;
+    --ol-danger-text: #ffc4bf;
+    --ol-warn-text: #e3b45c;
+    --ol-warn-wash: #2c2617;
+    --ol-warn-border: #5f4f24;
+    --ol-focus: #ff8a5c;
+    --ol-event-local-bg: #e9eee9;
+    --ol-event-local-text: #101413;
+    --ol-load-fill: #a8b4ad;
+    --ol-shadow-1: 0 1px 0 rgba(0, 0, 0, 0.35);
+    --ol-shadow-2: 0 10px 26px rgba(0, 0, 0, 0.5);
+    --ol-shadow-3: 0 22px 60px rgba(0, 0, 0, 0.62);
   }
 }
 
@@ -133,12 +141,20 @@
   box-sizing: border-box;
 }
 
+html,
+body,
+#app {
+  height: 100%;
+}
+
 body {
   margin: 0;
-  background: var(--ol-bg);
-  color: var(--ol-text);
+  background: var(--ol-paper);
+  color: var(--ol-ink);
+  font-family: var(--ol-font-ui);
   font-size: var(--ol-font-size);
   line-height: var(--ol-line-height);
+  -webkit-font-smoothing: antialiased;
 }
 
 button {
@@ -147,7 +163,42 @@ button {
 }
 
 code {
-  font-size: var(--ol-font-size-small);
+  font-family: var(--ol-font-mono);
+  font-size: var(--ol-font-size-tiny);
+}
+
+/* One ring for every keyboard user, painted with the signal colour. */
+:where(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--ol-focus);
+  outline-offset: 1px;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--ol-rule);
+  border: 3px solid var(--ol-surface);
+  border-radius: 6px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--ol-ink-3);
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0ms !important;
+    animation-duration: 0ms !important;
+  }
 }
 
 /* ------------------------------------------------------------- app shell */
@@ -159,41 +210,65 @@ code {
   overflow: hidden;
 }
 
-/* Toolbar: range + prev/today/next + sync state + sync + skipped + settings.
- * One 44px row keeps the information density high without crowding. */
+/* Toolbar: wordmark + week range + week keys on the left, sync state and the
+ * three actions on the right. One 48px row, hairline rule, no shadow. */
 .app-toolbar {
   display: flex;
   align-items: center;
-  gap: var(--ol-space-2);
+  gap: var(--ol-space-3);
   height: var(--ol-toolbar-height);
-  padding: 0 var(--ol-space-3);
-  border-bottom: 1px solid var(--ol-border);
+  padding: 0 14px;
+  border-bottom: 1px solid var(--ol-rule);
   background: var(--ol-surface);
-  box-shadow: var(--ol-shadow-1);
   flex: none;
 }
 
-.app-title {
-  display: flex;
-  align-items: baseline;
-  gap: var(--ol-space-2);
+.app-mark {
+  font-family: var(--ol-font-display);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ol-ink);
   white-space: nowrap;
 }
 
-.app-title strong {
-  font-size: 14px;
-  letter-spacing: 0.01em;
-}
-
 .app-range {
-  color: var(--ol-text-muted);
-  font-size: var(--ol-font-size-small);
+  font-family: var(--ol-font-display);
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
   font-variant-numeric: tabular-nums;
+  color: var(--ol-ink);
+  white-space: nowrap;
+  min-width: 132px;
 }
 
 .app-nav {
   display: flex;
-  gap: var(--ol-space-1);
+  align-items: stretch;
+  border: 1px solid var(--ol-rule);
+  border-radius: var(--ol-radius-sm);
+  overflow: hidden;
+}
+
+.nav-key {
+  border: 0;
+  background: transparent;
+  color: var(--ol-ink-2);
+  font-size: var(--ol-font-size-tiny);
+  letter-spacing: 0.04em;
+  padding: 3px 9px;
+  cursor: pointer;
+}
+
+.nav-key + .nav-key {
+  border-left: 1px solid var(--ol-rule-soft);
+}
+
+.nav-key:hover {
+  background: var(--ol-surface-2);
+  color: var(--ol-ink);
 }
 
 .app-status {
@@ -201,28 +276,47 @@ code {
   display: flex;
   align-items: center;
   gap: var(--ol-space-2);
-  font-size: var(--ol-font-size-small);
-  color: var(--ol-text-muted);
 }
 
 .app-status .dot {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--ol-accent);
+  background: #1f8a5b;
+  box-shadow: 0 0 0 3px rgba(31, 138, 91, 0.14);
   flex: none;
 }
 
 .app-status[data-state='syncing'] .dot {
-  background: #e8a31c;
+  background: var(--ol-warn-text);
+  box-shadow: 0 0 0 3px rgba(122, 85, 0, 0.14);
+  animation: ol-pulse 1.5s ease-in-out infinite;
 }
 
 .app-status[data-state='error'] .dot {
   background: var(--ol-danger);
+  box-shadow: 0 0 0 3px rgba(158, 43, 34, 0.16);
+}
+
+@keyframes ol-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.app-status .status-text {
+  font-family: var(--ol-font-mono);
+  font-size: var(--ol-font-size-tiny);
+  letter-spacing: 0.04em;
+  color: var(--ol-ink-2);
+  white-space: nowrap;
 }
 
 .app-status .pending {
+  font-family: var(--ol-font-mono);
+  font-size: var(--ol-font-size-tiny);
   color: var(--ol-warn-text);
+  white-space: nowrap;
 }
 
 .app-body {
@@ -231,13 +325,14 @@ code {
   min-height: 0;
 }
 
-/* Sidebar: 160px open, 40px folded (remembered in localStorage). */
+/* Sidebar: 188px open, 44px folded (remembered in localStorage). It is a
+ * legend, not a filter bar. */
 .app-sidebar {
   width: var(--ol-sidebar-width);
   flex: none;
-  border-right: 1px solid var(--ol-border);
+  border-right: 1px solid var(--ol-rule);
   background: var(--ol-surface);
-  padding: var(--ol-space-2) var(--ol-space-2) var(--ol-space-3);
+  padding: 10px 10px 12px;
   overflow-y: auto;
   overflow-x: hidden;
   transition: width 0.12s ease;
@@ -245,31 +340,39 @@ code {
 
 .app-sidebar.is-collapsed {
   width: var(--ol-sidebar-collapsed);
-  padding: var(--ol-space-2) var(--ol-space-1);
+  padding: 10px 6px;
 }
 
 .sidebar-head {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: var(--ol-space-1);
-  margin-bottom: var(--ol-space-1);
+  min-height: 20px;
+  margin-bottom: 6px;
 }
 
-.sidebar-head h3 {
+.sidebar-head h3,
+.project-head h3 {
   margin: 0;
-  font-size: var(--ol-font-size-small);
+  font-size: var(--ol-font-size-tiny);
   font-weight: 600;
-  color: var(--ol-text-muted);
+  letter-spacing: 0.04em;
+  color: var(--ol-ink-3);
   white-space: nowrap;
 }
 
+.app-sidebar.is-collapsed .sidebar-head {
+  justify-content: center;
+}
+
 .sidebar-toggle {
-  border: 1px solid var(--ol-border);
-  background: var(--ol-surface-2);
-  color: var(--ol-text-muted);
+  border: 1px solid var(--ol-rule);
+  background: transparent;
+  color: var(--ol-ink-3);
   border-radius: var(--ol-radius-sm);
   width: 20px;
-  height: 20px;
+  height: 18px;
   line-height: 1;
   padding: 0;
   cursor: pointer;
@@ -277,21 +380,23 @@ code {
 }
 
 .sidebar-toggle:hover {
-  border-color: var(--ol-accent);
-  color: var(--ol-accent);
+  border-color: var(--ol-ink);
+  color: var(--ol-ink);
 }
 
-.calendar-list {
+.calendar-list,
+.project-list {
   list-style: none;
-  margin: var(--ol-space-1) 0 0;
+  margin: 0;
   padding: 0;
 }
 
 .calendar-item {
   display: flex;
   align-items: center;
-  gap: var(--ol-space-1);
-  padding: 3px var(--ol-space-1);
+  gap: 7px;
+  height: 26px;
+  padding: 0 4px;
   border-radius: var(--ol-radius-sm);
   font-size: var(--ol-font-size-small);
   min-width: 0;
@@ -305,120 +410,581 @@ code {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  color: var(--ol-ink-2);
+}
+
+.calendar-item.is-local .calendar-name {
+  color: var(--ol-ink);
+  font-weight: 600;
 }
 
 .app-sidebar.is-collapsed .calendar-item {
   justify-content: center;
-  padding: 3px 0;
+  padding: 0;
 }
 
+/* A filled square is yours to move; a hollow ring is a read-only calendar.
+ * Shape carries the rule, so no badge is needed on every row. */
 .swatch {
-  width: 9px;
-  height: 9px;
-  border-radius: 3px;
-  background: var(--ol-accent);
+  width: 8px;
+  height: 8px;
+  border: 1px solid transparent;
+  border-radius: var(--ol-radius-sm);
+  background: transparent;
   flex: none;
 }
 
 .badge,
 .count {
-  margin-left: auto;
-  font-size: var(--ol-font-size-tiny);
-  color: var(--ol-text-muted);
-  border: 1px solid var(--ol-border);
-  border-radius: 999px;
-  padding: 0 5px;
   flex: none;
+  font-family: var(--ol-font-mono);
+  font-size: var(--ol-font-size-tiny);
+  color: var(--ol-ink-3);
+  white-space: nowrap;
+}
+
+.count {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.badge {
+  border: 1px solid var(--ol-rule);
+  border-radius: var(--ol-radius-sm);
+  padding: 0 4px;
+  letter-spacing: 0.04em;
+  line-height: 1.5;
 }
 
 .calendar-empty,
 .sidebar-note {
-  color: var(--ol-text-faint);
+  color: var(--ol-ink-3);
   font-size: var(--ol-font-size-tiny);
-  margin: var(--ol-space-2) 0 0;
-  line-height: 1.4;
+  margin: 10px 4px 0;
+  line-height: 1.5;
 }
+
+/* --------------------------------------------------------- project shelf */
+
+.project-section {
+  margin-top: 12px;
+  border-top: 1px solid var(--ol-rule-soft);
+  padding-top: 8px;
+}
+
+.project-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ol-space-1);
+  min-height: 18px;
+}
+
+.project-manage {
+  border: 0;
+  background: transparent;
+  color: var(--ol-ink-3);
+  font-size: var(--ol-font-size-tiny);
+  letter-spacing: 0.04em;
+  padding: 1px 2px;
+  cursor: pointer;
+}
+
+.project-manage:hover {
+  color: var(--ol-ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.project-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 24px;
+  border-radius: var(--ol-radius-sm);
+  font-size: var(--ol-font-size-small);
+  min-width: 0;
+}
+
+.project-item:hover {
+  background: var(--ol-surface-2);
+}
+
+/* The row is one button (expand) plus one action (archive): no nested buttons. */
+.project-open {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.project-open:focus-visible {
+  outline: 2px solid var(--ol-focus);
+  outline-offset: -2px;
+}
+
+.project-item .swatch {
+  width: 3px;
+  height: 13px;
+  border: 0;
+  border-radius: 0;
+}
+
+.project-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--ol-ink-2);
+}
+
+/* A project is a folder: the caret says it opens into its tasks. */
+.project-caret {
+  width: 7px;
+  flex: none;
+  font-family: var(--ol-font-mono);
+  font-size: 10px;
+  line-height: 1;
+  color: var(--ol-ink-3);
+  text-align: center;
+  transition: transform 0.12s ease;
+}
+
+.project-group.is-expanded .project-caret {
+  transform: rotate(90deg);
+  color: var(--ol-ink-2);
+}
+
+.project-group.is-expanded > .project-item {
+  background: var(--ol-surface-2);
+}
+
+/* The tasks filed under a project. 循环 is the only tag: a one-off plan needs
+ * no marker, and the cadence itself sits in the row's tooltip. */
+.series-list {
+  list-style: none;
+  margin: 1px 0 3px;
+  padding: 0 0 0 17px;
+}
+
+.series-item {
+  display: flex;
+  align-items: center;
+  height: 21px;
+  border-radius: var(--ol-radius-sm);
+  font-size: 11.5px;
+  color: var(--ol-ink-2);
+  min-width: 0;
+}
+
+.series-item:hover {
+  background: var(--ol-surface-2);
+  color: var(--ol-ink);
+}
+
+.series-open {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 100%;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+}
+
+.series-open:focus-visible {
+  outline: 2px solid var(--ol-focus);
+  outline-offset: -2px;
+}
+
+.series-title {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.series-tag {
+  margin-left: auto;
+  flex: none;
+  font-family: var(--ol-font-mono);
+  font-size: 9px;
+  letter-spacing: 0.04em;
+  line-height: 1.5;
+  color: var(--ol-ink-3);
+  border: 1px solid var(--ol-rule);
+  border-radius: var(--ol-radius-sm);
+  padding: 0 3px;
+  white-space: nowrap;
+}
+
+.series-tag.is-off {
+  border-color: transparent;
+}
+
+.series-item.is-off .series-title {
+  color: var(--ol-ink-3);
+}
+
+.series-empty {
+  padding: 2px 4px 4px 2px;
+  font-size: var(--ol-font-size-tiny);
+  color: var(--ol-ink-3);
+}
+
+.project-item.is-ungrouped .project-name {
+  color: var(--ol-ink-3);
+}
+
+.project-item.is-archived .project-name {
+  color: var(--ol-ink-3);
+}
+
+.project-item.is-archived .swatch {
+  opacity: 0.4;
+}
+
+/* One-click 归档 / 恢复. The count steps aside while the action is visible, so
+ * the 188px row never has to grow. */
+.project-action {
+  position: absolute;
+  right: 2px;
+  top: 2px;
+  z-index: 1;
+  border: 0;
+  background: var(--ol-surface-2);
+  color: var(--ol-ink-2);
+  border-radius: var(--ol-radius-sm);
+  font-size: 9.5px;
+  letter-spacing: 0.04em;
+  padding: 1px 5px;
+  cursor: pointer;
+  opacity: 0;
+}
+
+.project-item:hover .project-action,
+.project-item:focus-within .project-action {
+  opacity: 1;
+}
+
+.project-action:hover {
+  background: var(--ol-ink);
+  color: var(--ol-surface);
+}
+
+.project-item:hover .count {
+  opacity: 0;
+}
+
+.app-sidebar.is-collapsed .project-item {
+  justify-content: center;
+}
+
+.app-sidebar.is-collapsed .project-open {
+  justify-content: center;
+  padding: 0;
+}
+
+.archived-toggle {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  margin-top: 2px;
+  padding: 3px 4px;
+  border: 0;
+  background: transparent;
+  color: var(--ol-ink-3);
+  font-size: var(--ol-font-size-tiny);
+  letter-spacing: 0.04em;
+  text-align: left;
+  cursor: pointer;
+}
+
+.archived-toggle:hover {
+  color: var(--ol-ink-2);
+}
+
+.archived-toggle .caret {
+  display: inline-block;
+  font-family: var(--ol-font-mono);
+  transition: transform 0.12s ease;
+}
+
+.archived-toggle[aria-expanded='true'] .caret {
+  transform: rotate(90deg);
+}
+
+.archived-list .project-item {
+  padding-left: 10px;
+}
+
+.app-sidebar.is-collapsed .archived-toggle {
+  justify-content: center;
+  padding: 3px 0;
+}
+
+/* ---------------------------------------------------------------- main */
 
 .app-main {
   flex: 1;
   min-width: 0;
-  padding: var(--ol-space-2);
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  gap: var(--ol-space-1);
-  background: var(--ol-bg);
+  background: var(--ol-surface);
 }
 
 .notice {
-  margin: 0 0 var(--ol-space-1);
-  padding: var(--ol-space-1) var(--ol-space-2);
-  border-radius: var(--ol-radius);
-  background: var(--ol-accent-weak);
-  color: var(--ol-accent);
+  margin: 8px 12px 0;
+  padding: 5px 9px;
+  border-left: 3px solid var(--ol-signal);
+  background: var(--ol-signal-wash);
+  color: var(--ol-ink);
   font-size: var(--ol-font-size-small);
+  line-height: 1.45;
+}
+
+ul.notice {
+  padding-left: 24px;
 }
 
 .notice-error {
-  background: var(--ol-danger-weak);
+  border-left-color: var(--ol-danger);
+  background: var(--ol-danger-wash);
   color: var(--ol-danger-text);
 }
 
 .notice-warn {
-  background: var(--ol-warn-weak);
+  border-left-color: var(--ol-warn-border);
+  background: var(--ol-warn-wash);
   color: var(--ol-warn-text);
-  padding-left: var(--ol-space-3);
 }
 
 /* --- week grid: FullCalendar v6 timegrid, 7 columns + all-day row --- */
 
 .week-calendar {
-  background: var(--ol-surface);
-  border: 1px solid var(--ol-border);
-  border-radius: var(--ol-radius);
-  overflow: hidden;
   flex: 1;
-  min-height: 300px;
+  min-height: 0;
+  background: var(--ol-surface);
+  overflow: hidden;
 }
 
 .week-calendar .fc {
-  --fc-border-color: var(--ol-border-soft);
+  --fc-border-color: var(--ol-rule-soft);
   --fc-page-bg-color: var(--ol-surface);
   --fc-neutral-bg-color: var(--ol-surface-2);
-  --fc-today-bg-color: var(--ol-accent-weak);
-  --fc-now-indicator-color: var(--ol-danger);
+  --fc-today-bg-color: var(--ol-today-wash);
+  --fc-now-indicator-color: var(--ol-signal);
+  --fc-highlight-color: rgba(181, 67, 27, 0.07);
+  --fc-event-bg-color: var(--ol-event-local-bg);
+  --fc-event-border-color: var(--ol-event-local-bg);
+  --fc-event-text-color: var(--ol-event-local-text);
+  --fc-more-link-bg-color: var(--ol-surface-2);
   height: 100%;
+  font-family: var(--ol-font-ui);
   font-size: var(--ol-font-size-week);
   line-height: var(--ol-line-height);
+  color: var(--ol-ink);
 }
 
 .week-calendar .fc-theme-standard td,
 .week-calendar .fc-theme-standard th {
-  border-color: var(--ol-border-soft);
+  border-color: var(--ol-rule-soft);
 }
+
+.week-calendar .fc-scrollgrid {
+  border: 0;
+}
+
+/* --- day header: weekday, tabular date, load strip --- */
 
 .week-calendar .fc-col-header-cell {
-  background: var(--ol-surface-2);
+  background: var(--ol-surface);
+  border-bottom: 1px solid var(--ol-rule);
 }
 
-.week-calendar .fc-col-header-cell-cushion,
-.week-calendar .fc-daygrid-day-number {
-  color: var(--ol-text-muted);
-  text-decoration: none;
-  padding: 2px var(--ol-space-1);
+.week-calendar .fc-col-header-cell.fc-day-sat,
+.week-calendar .fc-col-header-cell.fc-day-sun {
+  background: var(--ol-paper);
 }
+
+.week-calendar .fc-col-header-cell.fc-day-today {
+  background: var(--ol-signal-wash);
+}
+
+.week-calendar .fc-col-header-cell-cushion {
+  display: block;
+  width: 100%;
+  padding: 6px 8px 7px;
+  color: var(--ol-ink);
+  text-decoration: none;
+}
+
+.ol-day {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  text-align: left;
+}
+
+.ol-day-week {
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--ol-ink-3);
+}
+
+.ol-day-row {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+}
+
+.ol-day-num {
+  font-family: var(--ol-font-display);
+  font-size: 20px;
+  line-height: 0.95;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ol-ink);
+}
+
+.ol-day-month {
+  font-family: var(--ol-font-mono);
+  font-size: 9px;
+  color: var(--ol-ink-3);
+}
+
+.ol-day-strip {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 10px;
+}
+
+.ol-day-load {
+  position: relative;
+  display: block;
+  flex: 1;
+  height: 3px;
+  background: var(--ol-surface-3);
+}
+
+.ol-day-load i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  display: block;
+  background: var(--ol-load-fill);
+}
+
+.ol-day-hours {
+  font-family: var(--ol-font-mono);
+  font-size: 9px;
+  color: var(--ol-ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Today is the one place the signal colour is allowed to fill. */
+.ol-day.is-today .ol-day-week {
+  color: var(--ol-signal);
+}
+
+.ol-day.is-today .ol-day-num {
+  background: var(--ol-signal);
+  color: #fff;
+  padding: 0 3px 1px;
+}
+
+.ol-day.is-today .ol-day-load i {
+  background: var(--ol-signal);
+}
+
+/* --- time gutter: a ruler with hour labels and dotted half hours --- */
 
 .week-calendar .fc-timegrid-slot {
-  height: 20px;
+  height: 27px;
+}
+
+.week-calendar .fc-timegrid-slot-minor {
+  border-top-style: dotted;
+}
+
+.week-calendar .fc-timegrid-slot-label {
+  vertical-align: top;
 }
 
 .week-calendar .fc-timegrid-slot-label-cushion {
-  font-size: var(--ol-font-size-tiny);
-  color: var(--ol-text-faint);
+  padding: 0 6px 0 0;
+  font-family: var(--ol-font-mono);
+  font-size: 9.5px;
+  color: var(--ol-ink-3);
+  font-variant-numeric: tabular-nums;
 }
 
-/* All-day row: 28px base, grown by its events instead of collapsing them into a
- * "+N more" link, so no event is ever cut off. */
+/* Only the hours get a number; the half hours stay as dotted rules. */
+.week-calendar .fc-timegrid-slot-minor .fc-timegrid-slot-label-cushion {
+  opacity: 0;
+}
+
+.week-calendar .fc-timegrid-axis-cushion {
+  padding: 0 6px;
+  font-family: var(--ol-font-mono);
+  font-size: 9px;
+  letter-spacing: 0.04em;
+  color: var(--ol-ink-3);
+}
+
+.week-calendar .fc-timegrid-divider {
+  padding: 0;
+  border-bottom: 1px solid var(--ol-rule);
+}
+
+/* Weekends sit one shade darker, like the right-hand page of a ledger. */
+.week-calendar .fc-timegrid-col.fc-day-sat,
+.week-calendar .fc-timegrid-col.fc-day-sun,
+.week-calendar .fc-daygrid-day.fc-day-sat,
+.week-calendar .fc-daygrid-day.fc-day-sun {
+  background: var(--ol-paper);
+}
+
+.week-calendar .fc-timegrid-col.fc-day-today,
+.week-calendar .fc-daygrid-day.fc-day-today {
+  background: var(--ol-today-wash);
+}
+
+/* The axis draws its own little arrow next to the time labels; the line in the
+ * today column is the marker that matters, the arrow only collides with 10:00. */
+.week-calendar .fc-timegrid-axis .fc-timegrid-now-indicator-arrow {
+  display: none;
+}
+
+.week-calendar .fc-timegrid-now-indicator-line {
+  border-top-width: 2px;
+}
+
+.week-calendar .fc-timegrid-now-indicator-arrow {
+  border-width: 4px 0 4px 6px;
+  margin-top: -3px;
+}
+
+/* --- all-day row: 28px base, grows instead of folding into "+N" --- */
+
 .week-calendar .fc .fc-daygrid-day-frame {
   min-height: var(--ol-allday-height);
 }
@@ -430,63 +996,127 @@ code {
 
 .week-calendar .fc .fc-daygrid-event {
   white-space: normal;
+  margin: 1px 3px;
 }
+
+/* --- event slips --- */
 
 .week-calendar .fc-event {
   border-radius: var(--ol-radius-sm);
-  padding: 0 2px;
+  overflow: hidden;
+  line-height: 1.2;
 }
 
-/* Local plans: solid, editable, draggable. */
-.week-calendar .ol-event-local {
-  background: var(--ol-local-event);
-  border: 0;
-  border-radius: var(--ol-radius-sm);
-  color: var(--ol-accent-text);
-  cursor: pointer;
-}
-
-.week-calendar .ol-event-local .fc-event-main {
-  color: var(--ol-accent-text);
-}
-
-.week-calendar .ol-event-overridden {
-  outline: 1px dashed rgba(255, 255, 255, 0.7);
-}
-
-/* External events: light, read-only (PLAN 6.3) and never editable. The 「只读」
- * marker is painted by CSS so no data has to be faked into the title. */
-.week-calendar .ol-event-external {
-  background: var(--ol-readonly-bg);
-  border: 1px dashed var(--ol-readonly-border);
-  border-radius: var(--ol-radius-sm);
-  color: var(--ol-readonly-text);
-  font-style: italic;
-  cursor: default;
+.week-calendar .fc-timegrid-event {
+  min-height: 16px;
+  padding: 0;
   box-shadow: none;
 }
 
-.week-calendar .ol-event-external .fc-event-main {
-  position: relative;
-  color: var(--ol-readonly-text);
-  padding-right: 26px;
+.week-calendar .fc-event-main {
+  height: 100%;
+  padding: 0;
 }
 
-.week-calendar .ol-event-external .fc-event-main::after {
-  content: '只读';
-  position: absolute;
-  top: 0;
-  right: 1px;
-  padding: 0 2px;
-  border: 1px solid currentColor;
-  border-radius: 3px;
-  font-size: 10px;
-  font-style: normal;
-  line-height: 1.4;
-  opacity: 0.75;
+/* One slip: [time] title ........ 只读. Single line, always ellipsised. */
+.week-calendar .ol-chip {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  height: 100%;
+  padding: 3px 5px 2px;
+  min-width: 0;
+  container-type: inline-size;
 }
 
-/* --- 「已跳过」 panel (PLAN 4.4) --- */
+.week-calendar .ol-chip-time {
+  flex: none;
+  font-family: var(--ol-font-mono);
+  font-size: 9px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.66;
+}
+
+.week-calendar .ol-chip-title {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.week-calendar .ol-chip-read {
+  flex: none;
+  margin-left: auto;
+  padding-left: 3px;
+  font-size: 8.5px;
+  letter-spacing: 0.08em;
+  color: var(--ol-ink-3);
+  white-space: nowrap;
+}
+
+/* A narrow lane (overlapping events) drops the clock time and the stamp before
+ * it lets the title lose its first characters. */
+@container (max-width: 78px) {
+  .week-calendar .ol-chip-read {
+    display: none;
+  }
+}
+
+@container (max-width: 58px) {
+  .week-calendar .ol-chip-time {
+    display: none;
+  }
+}
+
+/* Local plans: solid ink, the only fully saturated block in the grid. */
+.week-calendar .ol-event-local {
+  background: var(--ol-event-local-bg);
+  border: 0;
+  color: var(--ol-event-local-text);
+  cursor: pointer;
+}
+
+.week-calendar .ol-event-local .ol-chip {
+  color: var(--ol-event-local-text);
+}
+
+.week-calendar .ol-event-local:hover {
+  filter: brightness(1.14);
+}
+
+/* A moved occurrence keeps its slot but gains a hairline inner frame. */
+.week-calendar .ol-event-overridden .ol-chip {
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.5);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 55%, transparent);
+}
+
+/* External events: a soft wash of their calendar colour + a 3px colour rail.
+ * The colour comes from the calendar (inline backgroundColor/borderColor), the
+ * text stays in the theme ink so it is readable in both themes. */
+.week-calendar .ol-event-external {
+  background: var(--ol-surface-2);
+  border-style: solid;
+  border-width: 0 0 0 3px;
+  border-radius: var(--ol-radius-sm);
+  color: var(--ol-ink);
+  cursor: default;
+}
+
+.week-calendar .ol-event-external .ol-chip-title {
+  font-weight: 500;
+  color: var(--ol-ink-2);
+}
+
+.week-calendar .ol-event-external .ol-chip-time {
+  color: var(--ol-ink-3);
+  opacity: 1;
+}
+
+/* --- 「已跳过」 panel --- */
 
 .skipped-backdrop {
   position: fixed;
@@ -496,16 +1126,16 @@ code {
 
 .skipped-panel {
   position: fixed;
-  top: calc(var(--ol-toolbar-height) + var(--ol-space-1));
-  right: var(--ol-space-3);
+  top: calc(var(--ol-toolbar-height) + 6px);
+  right: 12px;
   z-index: 45;
-  width: min(360px, calc(100vw - 24px));
-  max-height: min(56vh, 420px);
+  width: min(352px, calc(100vw - 24px));
+  max-height: min(58vh, 440px);
   display: flex;
   flex-direction: column;
   background: var(--ol-surface);
-  border: 1px solid var(--ol-border);
-  border-radius: var(--ol-radius-lg);
+  border: 1px solid var(--ol-rule);
+  border-radius: var(--ol-radius);
   box-shadow: var(--ol-shadow-2);
   overflow: hidden;
 }
@@ -514,29 +1144,27 @@ code {
   display: flex;
   align-items: center;
   gap: var(--ol-space-2);
-  padding: var(--ol-space-2) var(--ol-space-3);
-  border-bottom: 1px solid var(--ol-border-soft);
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--ol-rule-soft);
   flex: none;
 }
 
 .skipped-head h2 {
   margin: 0;
-  font-size: var(--ol-font-size);
+  font-size: var(--ol-font-size-small);
   font-weight: 600;
 }
 
 .skipped-count {
+  font-family: var(--ol-font-mono);
   font-size: var(--ol-font-size-tiny);
-  color: var(--ol-text-muted);
-  border: 1px solid var(--ol-border);
-  border-radius: 999px;
-  padding: 0 6px;
+  color: var(--ol-ink-3);
 }
 
 .skipped-list {
   list-style: none;
   margin: 0;
-  padding: var(--ol-space-1) 0;
+  padding: 0;
   overflow-y: auto;
   flex: 1;
   min-height: 0;
@@ -546,8 +1174,8 @@ code {
   display: flex;
   align-items: center;
   gap: var(--ol-space-2);
-  padding: var(--ol-space-2) var(--ol-space-3);
-  border-bottom: 1px solid var(--ol-border-soft);
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--ol-rule-soft);
 }
 
 .skipped-item:last-child {
@@ -557,20 +1185,23 @@ code {
 .skipped-main {
   display: flex;
   flex-direction: column;
+  gap: 1px;
   min-width: 0;
   flex: 1;
 }
 
 .skipped-title {
-  font-size: var(--ol-font-size);
+  font-size: var(--ol-font-size-small);
+  font-weight: 500;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .skipped-slot {
+  font-family: var(--ol-font-mono);
   font-size: var(--ol-font-size-tiny);
-  color: var(--ol-text-muted);
+  color: var(--ol-ink-3);
   font-variant-numeric: tabular-nums;
 }
 
@@ -583,8 +1214,9 @@ code {
 }
 
 .skipped-reason {
-  font-size: var(--ol-font-size-tiny);
-  color: var(--ol-text-faint);
+  font-size: 9.5px;
+  letter-spacing: 0.04em;
+  color: var(--ol-ink-3);
   white-space: nowrap;
 }
 
@@ -594,8 +1226,8 @@ code {
 
 .skipped-empty {
   margin: 0;
-  padding: var(--ol-space-3);
-  color: var(--ol-text-faint);
+  padding: 14px 10px;
+  color: var(--ol-ink-3);
   font-size: var(--ol-font-size-small);
 }
 
@@ -610,18 +1242,20 @@ code {
 .oc-menu {
   position: fixed;
   z-index: 41;
-  min-width: 168px;
+  min-width: 176px;
   background: var(--ol-surface);
-  border: 1px solid var(--ol-border);
+  border: 1px solid var(--ol-rule);
   border-radius: var(--ol-radius);
   box-shadow: var(--ol-shadow-2);
-  padding: var(--ol-space-1);
+  padding: 4px;
 }
 
 .oc-menu-title {
-  margin: var(--ol-space-1) var(--ol-space-2) 3px;
-  font-size: var(--ol-font-size-tiny);
-  color: var(--ol-text-muted);
+  margin: 2px 6px 5px;
+  font-family: var(--ol-font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.04em;
+  color: var(--ol-ink-3);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -633,24 +1267,28 @@ code {
   text-align: left;
   border: 0;
   background: transparent;
-  color: inherit;
+  color: var(--ol-ink);
   border-radius: var(--ol-radius-sm);
-  padding: 5px var(--ol-space-2);
+  padding: 5px 6px;
   font-size: var(--ol-font-size-small);
   cursor: pointer;
 }
 
 .oc-menu-item:hover {
-  background: var(--ol-accent-weak);
+  background: var(--ol-surface-2);
 }
 
 .oc-menu-item.is-danger {
   color: var(--ol-danger);
 }
 
+.oc-menu-item.is-danger:hover {
+  background: var(--ol-danger-wash);
+}
+
 .oc-menu-item.is-disabled,
 .oc-menu-item:disabled {
-  color: var(--ol-text-faint);
+  color: var(--ol-ink-3);
   cursor: not-allowed;
 }
 
@@ -664,18 +1302,18 @@ code {
   position: fixed;
   inset: 0;
   z-index: 50;
-  background: rgba(15, 23, 42, 0.34);
+  background: rgba(16, 20, 19, 0.42);
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: var(--ol-space-3);
+  padding: 12px;
 }
 
 .dialog {
   background: var(--ol-surface);
-  color: var(--ol-text);
+  color: var(--ol-ink);
   border-radius: var(--ol-radius-lg);
-  border: 1px solid var(--ol-border);
+  border: 1px solid var(--ol-rule);
   box-shadow: var(--ol-shadow-3);
   width: min(680px, 100%);
   max-height: calc(100vh - 24px);
@@ -698,38 +1336,49 @@ code {
 
 .dialog-head {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: var(--ol-space-2);
-  padding: var(--ol-space-2) var(--ol-space-3);
-  border-bottom: 1px solid var(--ol-border-soft);
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--ol-rule-soft);
   flex: none;
 }
 
 .dialog-head h2 {
   margin: 0;
-  font-size: var(--ol-font-size);
+  font-family: var(--ol-font-display);
+  font-size: 15px;
   font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.dialog-count {
+  font-family: var(--ol-font-mono);
+  font-size: var(--ol-font-size-tiny);
+  color: var(--ol-ink-3);
 }
 
 .dialog-close {
   margin-left: auto;
+  align-self: center;
   border: 0;
   background: transparent;
-  color: var(--ol-text-muted);
+  color: var(--ol-ink-3);
   font-size: 16px;
   line-height: 1;
-  padding: 2px 4px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
   border-radius: var(--ol-radius-sm);
   cursor: pointer;
 }
 
 .dialog-close:hover {
   background: var(--ol-surface-2);
-  color: var(--ol-text);
+  color: var(--ol-ink);
 }
 
 .dialog-body {
-  padding: var(--ol-space-3);
+  padding: 12px 14px;
   overflow-y: auto;
   flex: 1 1 auto;
   min-height: 0;
@@ -739,66 +1388,80 @@ code {
   display: flex;
   gap: var(--ol-space-2);
   align-items: center;
-  padding: var(--ol-space-2) var(--ol-space-3);
-  border-top: 1px solid var(--ol-border-soft);
+  padding: 9px 14px;
+  border-top: 1px solid var(--ol-rule-soft);
   flex: none;
 }
 
 .dialog-hint {
-  color: var(--ol-text-muted);
+  color: var(--ol-ink-3);
   font-size: var(--ol-font-size-small);
   margin: var(--ol-space-1) 0;
-  line-height: 1.4;
+  line-height: 1.55;
 }
 
 .dialog-hint code {
   font-size: var(--ol-font-size-tiny);
-  background: var(--ol-surface-3);
+  background: var(--ol-surface-2);
   border-radius: var(--ol-radius-sm);
   padding: 0 4px;
+  color: var(--ol-ink-2);
 }
+
+/* --- fields --- */
 
 .field {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
   margin-bottom: var(--ol-space-2);
   flex: 1;
   min-width: 0;
 }
 
 .field > span {
-  font-size: var(--ol-font-size-tiny);
-  color: var(--ol-text-muted);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  color: var(--ol-ink-3);
 }
 
 .field input,
 .field select,
 .field textarea {
   font: inherit;
+  font-family: var(--ol-font-ui);
   font-size: var(--ol-font-size-small);
-  padding: 3px 6px;
-  border: 1px solid var(--ol-border);
+  padding: 4px 7px;
+  border: 1px solid var(--ol-rule);
   border-radius: var(--ol-radius-sm);
   background: var(--ol-surface);
-  color: inherit;
+  color: var(--ol-ink);
+}
+
+.field textarea {
+  resize: vertical;
+  line-height: 1.5;
 }
 
 .field input:focus,
 .field select:focus,
 .field textarea:focus {
-  outline: 2px solid var(--ol-accent-weak);
-  border-color: var(--ol-accent);
+  outline: none;
+  border-color: var(--ol-ink-2);
+  box-shadow: 0 0 0 2px var(--ol-surface-2);
 }
 
 .field-inline {
   flex-direction: row;
   align-items: center;
-  gap: var(--ol-space-1);
+  gap: 6px;
   flex: none;
 }
 
 .field-inline > span {
+  font-size: var(--ol-font-size-tiny);
+  letter-spacing: 0.04em;
   white-space: nowrap;
 }
 
@@ -812,35 +1475,55 @@ code {
 .field-check {
   display: flex;
   align-items: center;
-  gap: var(--ol-space-1);
+  gap: 6px;
   font-size: var(--ol-font-size-small);
+  color: var(--ol-ink-2);
+}
+
+/* A checkbox that rides at the end of a field row sits on the inputs' line. */
+.field-check-tail {
+  align-self: stretch;
+  align-items: flex-end;
+  padding-bottom: 6px;
+  white-space: nowrap;
+}
+
+.field-check input[type='checkbox'],
+.field-check input[type='radio'],
+.preset-option input,
+.weekday-option input {
+  accent-color: var(--ol-ink);
+  margin: 0;
 }
 
 .field-group {
-  border: 1px solid var(--ol-border-soft);
+  border: 1px solid var(--ol-rule-soft);
   border-radius: var(--ol-radius);
-  padding: var(--ol-space-2) var(--ol-space-3) var(--ol-space-1);
+  padding: 8px 10px 4px;
   margin: 0 0 var(--ol-space-2);
 }
 
 .field-group legend {
-  font-size: var(--ol-font-size-tiny);
-  color: var(--ol-text-muted);
-  padding: 0 var(--ol-space-1);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  color: var(--ol-ink-3);
+  padding: 0 4px;
 }
 
 .preset-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
-  gap: var(--ol-space-1) var(--ol-space-3);
+  gap: 4px var(--ol-space-3);
   margin-bottom: var(--ol-space-1);
 }
 
 .preset-option {
   display: flex;
   align-items: center;
-  gap: var(--ol-space-1);
+  gap: 5px;
   font-size: var(--ol-font-size-small);
+  color: var(--ol-ink-2);
 }
 
 .weekday-row {
@@ -850,37 +1533,43 @@ code {
 .weekday-option {
   display: flex;
   align-items: center;
-  gap: 3px;
+  gap: 4px;
   font-size: var(--ol-font-size-small);
+  color: var(--ol-ink-2);
 }
 
 .preview-list {
   margin: var(--ol-space-1) 0;
-  padding-left: 18px;
+  padding-left: 16px;
+  font-family: var(--ol-font-mono);
   font-size: var(--ol-font-size-small);
+  color: var(--ol-ink-2);
+  line-height: 1.7;
 }
 
 .preview-list li.muted,
 .muted {
-  color: var(--ol-text-faint);
+  color: var(--ol-ink-3);
 }
 
 .confirm-box {
   border: 1px solid var(--ol-warn-border);
-  background: var(--ol-warn-weak);
-  border-radius: var(--ol-radius);
-  padding: var(--ol-space-2) var(--ol-space-3);
+  border-left-width: 3px;
+  background: var(--ol-warn-wash);
+  border-radius: var(--ol-radius-sm);
+  padding: 8px 10px;
   margin: var(--ol-space-2) 0;
   font-size: var(--ol-font-size-small);
+  color: var(--ol-ink);
 }
 
 .confirm-box p {
-  margin: 0 0 var(--ol-space-1);
+  margin: 0 0 4px;
 }
 
 .confirm-box ul {
-  margin: var(--ol-space-1) 0 var(--ol-space-2);
-  padding-left: 18px;
+  margin: 4px 0 var(--ol-space-2);
+  padding-left: 16px;
 }
 
 .calendar-picker {
@@ -892,58 +1581,178 @@ code {
 }
 
 .calendar-picker li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   padding: 2px 0;
+}
+
+.calendar-picker li .field-check {
+  flex: 1;
+  min-width: 0;
+}
+
+.calendar-picker-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.calendar-picker input[type='color'] {
+  width: 22px;
+  height: 18px;
+  flex: none;
+  padding: 0;
+  border: 1px solid var(--ol-rule);
+  border-radius: var(--ol-radius-sm);
+  background: transparent;
+  cursor: pointer;
 }
 
 .detail-list {
   display: grid;
-  grid-template-columns: 56px 1fr;
-  gap: var(--ol-space-1) var(--ol-space-3);
+  grid-template-columns: 52px 1fr;
+  gap: 6px var(--ol-space-3);
   margin: 0;
-  padding: var(--ol-space-3) var(--ol-space-3) 0;
+  padding: 12px 14px 0;
   font-size: var(--ol-font-size-small);
 }
 
 .detail-list dt {
-  color: var(--ol-text-muted);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  color: var(--ol-ink-3);
+  padding-top: 1px;
 }
 
 .detail-list dd {
   margin: 0;
+  color: var(--ol-ink);
+  line-height: 1.5;
 }
 
-/* --- buttons --- */
+.detail-list dd .badge {
+  margin-left: 6px;
+}
+
+/* --- Tencent Meeting block of the external detail dialog --- */
+
+.meeting {
+  margin: 10px 14px 0;
+  padding: 8px 10px;
+  border: 1px solid var(--ol-rule);
+  border-left: 3px solid var(--ol-signal);
+  background: var(--ol-surface-2);
+}
+
+.meeting-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.meeting-brand {
+  font-size: var(--ol-font-size-small);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.meeting-hint {
+  font-size: 9.5px;
+  letter-spacing: 0.04em;
+  color: var(--ol-ink-3);
+}
+
+.meeting-fields {
+  display: grid;
+  grid-template-columns: 42px 1fr;
+  gap: 4px 10px;
+  margin: 0;
+}
+
+.meeting-fields dt {
+  padding-top: 2px;
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--ol-ink-3);
+}
+
+.meeting-fields dd {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
+.meeting-value {
+  font-family: var(--ol-font-mono);
+  font-size: var(--ol-font-size-small);
+  letter-spacing: 0.02em;
+  color: var(--ol-ink);
+}
+
+.meeting-copy {
+  border: 1px solid var(--ol-rule);
+  background: var(--ol-surface);
+  color: var(--ol-ink-3);
+  font-size: 9.5px;
+  padding: 0 5px;
+  border-radius: var(--ol-radius-sm);
+  cursor: pointer;
+}
+
+.meeting-copy:hover {
+  border-color: var(--ol-ink-3);
+  color: var(--ol-ink);
+}
+
+.meeting-foot {
+  margin-top: 8px;
+}
+
+.meeting .notice {
+  margin: 8px 0 0;
+}
+
+/* --- buttons: instrument keys, radius 1px, ink fill for the primary action --- */
 
 .btn {
-  border: 1px solid var(--ol-accent);
-  background: var(--ol-accent);
-  color: var(--ol-accent-text);
+  border: 1px solid var(--ol-ink);
+  background: var(--ol-ink);
+  color: var(--ol-surface);
   border-radius: var(--ol-radius-sm);
-  padding: 3px 10px;
+  padding: 4px 11px;
   font-size: var(--ol-font-size-small);
+  font-weight: 600;
+  letter-spacing: 0.02em;
   cursor: pointer;
   white-space: nowrap;
 }
 
 .btn:hover {
-  filter: brightness(1.06);
+  filter: brightness(1.12);
 }
 
 .btn:disabled {
-  opacity: 0.55;
+  opacity: 0.45;
   cursor: not-allowed;
   filter: none;
 }
 
 .btn-ghost {
-  background: var(--ol-surface);
-  color: var(--ol-text);
-  border-color: var(--ol-border);
+  background: transparent;
+  color: var(--ol-ink-2);
+  border-color: var(--ol-rule);
+  font-weight: 500;
 }
 
 .btn-ghost:hover {
-  border-color: var(--ol-accent);
-  color: var(--ol-accent);
+  background: var(--ol-surface-2);
+  color: var(--ol-ink);
+  border-color: var(--ol-ink-3);
   filter: none;
 }
 
@@ -955,116 +1764,49 @@ code {
 
 .btn-danger-outline {
   margin-left: auto;
-  background: var(--ol-surface);
+  background: transparent;
   color: var(--ol-danger);
   border-color: var(--ol-danger);
+  font-weight: 500;
+}
+
+.btn-danger-outline:hover {
+  background: var(--ol-danger-wash);
+  filter: none;
 }
 
 /* Toolbar buttons: one notch smaller than a dialog button. */
 .btn-compact {
   padding: 2px 7px;
   font-size: var(--ol-font-size-tiny);
-  border-radius: var(--ol-radius-sm);
+  letter-spacing: 0.04em;
 }
 
-/* --- projects (方案 A: sidebar grouping + management dialog) ---
- *
- * A project is a local grouping of series. The sidebar shows one row per
- * visible project (colour dot + name + series count) and always a 未分组 row;
- * with the sidebar folded only the dots remain clickable. No UI framework.
- */
-
-.project-section {
-  margin-top: var(--ol-space-2);
-  border-top: 1px solid var(--ol-border-soft);
-  padding-top: var(--ol-space-2);
+.app-status .btn-compact {
+  border-color: var(--ol-rule);
+  color: var(--ol-ink-2);
+  background: var(--ol-surface);
 }
 
-.project-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--ol-space-1);
-  min-height: 20px;
-}
-
-.project-head h3 {
-  margin: 0;
-  font-size: var(--ol-font-size-tiny);
-  font-weight: 600;
-  color: var(--ol-text-muted);
-}
-
-.project-head .btn {
-  margin-left: auto;
-}
-
-.project-list {
-  list-style: none;
-  margin: var(--ol-space-1) 0 0;
-  padding: 0;
-}
-
-.project-item {
-  display: flex;
-  align-items: center;
-  gap: var(--ol-space-1);
-  padding: 3px var(--ol-space-1);
-  border: 1px solid transparent;
-  border-radius: var(--ol-radius-sm);
-  font-size: var(--ol-font-size-small);
-  min-width: 0;
-  cursor: pointer;
-}
-
-.project-item:hover {
+.app-status .btn-compact:hover:not(:disabled) {
   background: var(--ol-surface-2);
+  border-color: var(--ol-ink-3);
+  color: var(--ol-ink);
 }
 
-.project-item.is-selected {
-  background: var(--ol-accent-weak);
-  border-color: var(--ol-accent);
-  color: var(--ol-accent);
-}
+/* --- project management dialog --- */
 
-.project-item.is-archived .project-name {
-  color: var(--ol-text-faint);
-}
-
-.project-name {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.app-sidebar.is-collapsed .project-item {
-  justify-content: center;
-  padding: 3px 0;
-}
-
-.project-clear {
-  margin-top: var(--ol-space-1);
-  width: 100%;
-  text-align: left;
-}
-
-/* Management dialog: one compact row per project, actions never hidden. */
 .dialog-projects {
   width: min(600px, 100%);
-}
-
-.dialog-count {
-  font-size: var(--ol-font-size-tiny);
-  color: var(--ol-text-muted);
 }
 
 .project-create {
   display: flex;
   align-items: center;
-  gap: var(--ol-space-1);
+  gap: 6px;
   flex-wrap: wrap;
-  padding-bottom: var(--ol-space-2);
-  border-bottom: 1px solid var(--ol-border-soft);
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--ol-rule-soft);
 }
 
 .project-create input[type='text'] {
@@ -1079,7 +1821,7 @@ code {
   height: 22px;
   padding: 0;
   flex: none;
-  border: 1px solid var(--ol-border);
+  border: 1px solid var(--ol-rule);
   border-radius: var(--ol-radius-sm);
   background: transparent;
   cursor: pointer;
@@ -1099,9 +1841,13 @@ code {
 .project-manage-item {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: var(--ol-space-2) 0;
-  border-bottom: 1px solid var(--ol-border-soft);
+  gap: 4px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--ol-rule-soft);
+}
+
+.project-manage-item[data-archived='true'] {
+  background: var(--ol-paper);
 }
 
 .project-manage-item:last-child {
@@ -1111,7 +1857,7 @@ code {
 .project-manage-main {
   display: flex;
   align-items: center;
-  gap: var(--ol-space-1);
+  gap: 6px;
 }
 
 .project-manage-main input[type='text'],
@@ -1120,35 +1866,44 @@ code {
   min-width: 0;
   font: inherit;
   font-size: var(--ol-font-size-small);
-  padding: 3px 6px;
-  border: 1px solid var(--ol-border);
+  padding: 4px 7px;
+  border: 1px solid var(--ol-rule);
   border-radius: var(--ol-radius-sm);
   background: var(--ol-surface);
-  color: var(--ol-text);
+  color: var(--ol-ink);
 }
 
 .project-manage-meta {
   display: flex;
   align-items: center;
-  gap: var(--ol-space-1);
+  gap: 6px;
   flex-wrap: wrap;
+}
+
+.project-manage-meta .btn-danger-outline {
+  margin-left: 0;
+}
+
+.project-manage-main .badge {
+  align-self: center;
 }
 
 .project-series {
   margin-right: auto;
+  font-family: var(--ol-font-mono);
   font-size: var(--ol-font-size-tiny);
-  color: var(--ol-text-faint);
+  color: var(--ol-ink-3);
 }
 
 /* Series dialog: 新建项目 quick form, one compact dashed row. */
 .project-quick {
   display: flex;
   align-items: center;
-  gap: var(--ol-space-1);
+  gap: 6px;
   flex-wrap: wrap;
   margin: 0 0 var(--ol-space-2);
-  padding: var(--ol-space-1) var(--ol-space-2);
-  border: 1px dashed var(--ol-border);
+  padding: 6px 8px;
+  border: 1px dashed var(--ol-rule);
   border-radius: var(--ol-radius);
 }
 
@@ -1162,6 +1917,7 @@ code {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: var(--ol-font-size-tiny);
-  color: var(--ol-accent);
+  font-size: 9.5px;
+  letter-spacing: 0.04em;
+  color: var(--ol-ink-2);
 }

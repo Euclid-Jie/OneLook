@@ -58,8 +58,16 @@ export function ListProjects() {
   return window['go']['main']['App']['ListProjects']();
 }
 
+export function ListSeries() {
+  return window['go']['main']['App']['ListSeries']();
+}
+
 export function LoadCalendars(arg1) {
   return window['go']['main']['App']['LoadCalendars'](arg1);
+}
+
+export function OpenMeetingURL(arg1) {
+  return window['go']['main']['App']['OpenMeetingURL'](arg1);
 }
 
 export function OverrideOccurrence(arg1, arg2) {
@@ -80,6 +88,10 @@ export function RestoreOccurrence(arg1) {
 
 export function SaveSettings(arg1) {
   return window['go']['main']['App']['SaveSettings'](arg1);
+}
+
+export function SetCalendarColor(arg1, arg2) {
+  return window['go']['main']['App']['SetCalendarColor'](arg1, arg2);
 }
 
 export function ShowWindow() {

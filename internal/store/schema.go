@@ -6,7 +6,7 @@
 package store
 
 // SchemaVersion is the schema revision this build expects.
-const SchemaVersion = 3
+const SchemaVersion = 4
 
 // schemaVersionKey is the settings row holding the applied schema version.
 const schemaVersionKey = "schema_version"
@@ -189,6 +189,15 @@ var migrations = []migration{
 			`CREATE INDEX ix_projects_order ON projects(is_archived, sort_order, name)`,
 			`ALTER TABLE series ADD COLUMN project_id TEXT REFERENCES projects(id) ON DELETE SET NULL`,
 			`CREATE INDEX ix_series_project ON series(project_id)`,
+		},
+	},
+	{
+		// User-chosen calendar colour. It lives in its own column so a discovery
+		// round (which refreshes calendars.color from the server) can never
+		// overwrite the choice; an empty value means "follow the server".
+		version: 4,
+		stmts: []string{
+			`ALTER TABLE calendars ADD COLUMN color_override TEXT`,
 		},
 	},
 }

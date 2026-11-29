@@ -84,6 +84,24 @@ function toggle(calendarID) {
   form.readCalendarIds = toggleRead(form.readCalendarIds, calendarID)
 }
 
+// setCalendarColor is the manual colour of one calendar: the server value is
+// often missing (WeCom never sends one, iCloud's needs the Apple namespace), so
+// the picker always wins until it is cleared with the 自动 button.
+const colorBusy = ref('')
+
+async function setCalendarColor(calendar, color) {
+  if (!calendar || !calendar.id) return
+  error.value = ''
+  colorBusy.value = calendar.id
+  try {
+    await store.setCalendarColor(calendar.id, color)
+  } catch (err) {
+    error.value = err.message || String(err)
+  } finally {
+    colorBusy.value = ''
+  }
+}
+
 // runImport is only reachable from the confirmation box (二次确认).
 async function runImport() {
   error.value = ''
@@ -201,11 +219,33 @@ void reload
                   @change="toggle(cal.id)"
                 />
                 <span class="swatch" :style="{ background: cal.color || '#8a94a6' }"></span>
-                <span>{{ cal.displayName || cal.url }}</span>
+                <span class="calendar-picker-name">{{ cal.displayName || cal.url }}</span>
                 <span class="badge">{{ cal.source }}</span>
               </label>
+              <input
+                type="color"
+                :value="cal.colorOverride || cal.color || '#8a94a6'"
+                :disabled="colorBusy === cal.id"
+                :title="`自定义「${cal.displayName || cal.url}」的颜色`"
+                :aria-label="`${cal.displayName || cal.url} 颜色`"
+                :data-calendar-color="cal.id"
+                @change="setCalendarColor(cal, $event.target.value)"
+              />
+              <button
+                v-if="cal.colorOverride"
+                type="button"
+                class="btn btn-ghost btn-compact"
+                :data-calendar-color-reset="cal.id"
+                title="清除自定义颜色，跟随服务器"
+                @click="setCalendarColor(cal, '')"
+              >
+                自动
+              </button>
             </li>
           </ul>
+          <p v-if="calendars.length" class="dialog-hint">
+            服务器没有给出颜色时可以在这里手动指定，手动颜色优先于服务器色；点「自动」回到服务器颜色。
+          </p>
           <p v-else class="dialog-hint">还没有登记的日历 — 先填凭据，再点“加载日历”。</p>
 
           <label class="field">

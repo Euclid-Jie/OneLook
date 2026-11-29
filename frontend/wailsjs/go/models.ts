@@ -6,6 +6,7 @@ export namespace main {
 	    url: string;
 	    displayName: string;
 	    color: string;
+	    colorOverride: string;
 	    isRead: boolean;
 	    isWrite: boolean;
 	    lastSyncAt: number;
@@ -22,6 +23,7 @@ export namespace main {
 	        this.url = source["url"];
 	        this.displayName = source["displayName"];
 	        this.color = source["color"];
+	        this.colorOverride = source["colorOverride"];
 	        this.isRead = source["isRead"];
 	        this.isWrite = source["isWrite"];
 	        this.lastSyncAt = source["lastSyncAt"];
@@ -190,6 +192,26 @@ export namespace main {
 	        this.durationMinutes = source["durationMinutes"];
 	        this.allDay = source["allDay"];
 	        this.timezone = source["timezone"];
+	    }
+	}
+	export class SeriesSummary {
+	    id: string;
+	    title: string;
+	    projectId: string;
+	    rrule: string;
+	    isActive: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new SeriesSummary(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.title = source["title"];
+	        this.projectId = source["projectId"];
+	        this.rrule = source["rrule"];
+	        this.isActive = source["isActive"];
 	    }
 	}
 	export class SeriesView {

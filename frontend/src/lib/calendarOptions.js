@@ -12,9 +12,12 @@ import {
   DRAG_BINDINGS,
   createDraftFromClick,
   dropIntent,
+  eventChipHTML,
   isExternalOccurrence,
   toCalendarEvent,
 } from './calendarModel.js'
+import { swatchForCalendar } from './calendarColors.js'
+import { dayHeaderHTML, dayHeaderModel, toDateKey } from './weekView.js'
 
 // timegrid gives the 7-column week grid + all-day row; interaction gives
 // drag/drop, event resizing and click-to-create.
@@ -26,7 +29,17 @@ function noop() {}
 
 // buildCalendarOptions wires one week of occurrences to the callbacks the dialogs
 // provide.
-export function buildCalendarOptions({ occurrences = [], handlers = {}, initialDate } = {}) {
+//
+// calendarColors is { calendarId: swatch } from the store, so an external event
+// is painted in the colour of the calendar it belongs to. loads is the day-load
+// bucket of weekView.dayLoads and drives the custom day headers.
+export function buildCalendarOptions({
+  occurrences = [],
+  handlers = {},
+  initialDate,
+  calendarColors = {},
+  loads = null,
+} = {}) {
   const on = {
     overrideOccurrence: handlers.overrideOccurrence || noop,
     resetOccurrence: handlers.resetOccurrence || noop,
@@ -34,6 +47,11 @@ export function buildCalendarOptions({ occurrences = [], handlers = {}, initialD
     openDetail: handlers.openDetail || noop,
     createAt: handlers.createAt || noop,
     rangeChange: handlers.rangeChange || noop,
+  }
+  const colorOf = (occurrence) => {
+    if (!occurrence || !isExternalOccurrence(occurrence)) return ''
+    const id = occurrence.calendarId || ''
+    return swatchForCalendar(id, calendarColors ? calendarColors[id] : '')
   }
 
   return {
@@ -44,13 +62,37 @@ export function buildCalendarOptions({ occurrences = [], handlers = {}, initialD
     firstDay: 1, // Monday first, like the hand-written grid it replaces
     weekends: true,
     allDaySlot: true,
-    dayHeaderFormat: { weekday: 'short', day: 'numeric', month: 'numeric' },
+    allDayText: '全天',
+    // The day header is the page's instrument: weekday, date and the load strip
+    // of that day (see dayHeaderHTML).
+    dayHeaderContent: (arg) => {
+      const date = arg?.date instanceof Date ? arg.date : new Date(arg?.date ?? Date.now())
+      const minutes = readLoadMinutes(loads, date)
+      const model = dayHeaderModel(date, {
+        minutes,
+        maxMinutes: loads && Number.isFinite(loads.maxMinutes) ? loads.maxMinutes : 0,
+        allDayCount: readAllDayCount(loads, date),
+        isToday: typeof arg?.isToday === 'boolean' ? arg.isToday : isToday(date),
+      })
+      return { html: dayHeaderHTML(model) }
+    },
     // A full 30-minute grid from midnight to midnight; the window scrolls to
     // 08:00 on open instead of starting at 00:00 (compact layout, PLAN 8.1).
     slotDuration: '00:30:00',
     slotMinTime: '00:00:00',
     slotMaxTime: '24:00:00',
     scrollTime: '08:00:00',
+    slotLabelFormat: { hour: '2-digit', minute: '2-digit', hour12: false },
+    eventTimeFormat: { hour: '2-digit', minute: '2-digit', hour12: false },
+    // The end time never fits in a 27px slip: show the start only.
+    displayEventEnd: false,
+    // One custom slip: time · title · 只读, drawn as a single ellipsised line.
+    eventContent: (arg) => {
+      const occurrence = arg?.event?.extendedProps?.occurrence
+      return {
+        html: eventChipHTML(arg, occurrence, { external: isExternalOccurrence(occurrence) }),
+      }
+    },
     // The all-day row grows with its events (28px base) instead of folding them
     // into a "+N" link: nothing may be cut off.
     dayMaxEventRows: false,
@@ -63,7 +105,9 @@ export function buildCalendarOptions({ occurrences = [], handlers = {}, initialD
     selectMirror: true,
     eventResizableFromStart: true,
     initialDate,
-    events: (occurrences || []).map(toCalendarEvent),
+    events: (occurrences || []).map((occurrence) =>
+      toCalendarEvent(occurrence, { color: colorOf(occurrence) }),
+    ),
     // External events must never enter a drag interaction (PLAN 6.3).
     eventAllow: (_dropInfo, draggedEvent) => !isExternalOccurrence(draggedEvent?.extendedProps?.occurrence),
     eventClick: (info) => {
@@ -109,6 +153,25 @@ export function buildCalendarOptions({ occurrences = [], handlers = {}, initialD
       })
     },
   }
+}
+
+// readLoadMinutes looks one day up in the dayLoads bucket.
+function readLoadMinutes(loads, date) {
+  if (!loads || !loads.minutes || typeof loads.minutes.get !== 'function') return 0
+  const value = loads.minutes.get(toDateKey(date.getTime()))
+  return Number.isFinite(value) ? value : 0
+}
+
+// readAllDayCount looks up the all-day events of one day.
+function readAllDayCount(loads, date) {
+  if (!loads || !loads.allDay || typeof loads.allDay.get !== 'function') return 0
+  const value = loads.allDay.get(toDateKey(date.getTime()))
+  return Number.isFinite(value) ? value : 0
+}
+
+// isToday is the fallback when FullCalendar does not hand an isToday flag.
+function isToday(date) {
+  return toDateKey(date.getTime()) === toDateKey(Date.now())
 }
 
 // dropIntentFor reads the new times out of a FullCalendar event.

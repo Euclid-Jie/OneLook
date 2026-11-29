@@ -4,10 +4,14 @@ import { computed, ref } from 'vue'
 import FullCalendar from '@fullcalendar/vue3'
 
 import { buildCalendarOptions } from '../lib/calendarOptions.js'
+import { dayLoads } from '../lib/weekView.js'
 
 // Week grid built on FullCalendar v6 (timegrid + interaction), PLAN 8.1.
 const props = defineProps({
   occurrences: { type: Array, default: () => [] },
+  // calendarColors is { calendarId: swatch }: external events wear the colour
+  // of the calendar they belong to.
+  calendarColors: { type: Object, default: () => ({}) },
   initialDate: { type: [String, Number, Date], default: undefined },
 })
 
@@ -15,9 +19,14 @@ const emit = defineEmits(['open-menu', 'open-detail', 'create-at', 'override', '
 
 const calendarRef = ref(null)
 
+// Day loads drive the load strip of the custom day headers.
+const loads = computed(() => dayLoads(props.occurrences))
+
 const options = computed(() =>
   buildCalendarOptions({
     occurrences: props.occurrences,
+    calendarColors: props.calendarColors,
+    loads: loads.value,
     initialDate: props.initialDate,
     handlers: {
       overrideOccurrence: (id, payload) => emit('override', { id, payload }),

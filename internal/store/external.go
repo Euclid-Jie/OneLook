@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"strings"
 	"time"
 )
 
@@ -19,11 +20,14 @@ type Calendar struct {
 	Source      string // "wecom" | "icloud"
 	URL         string
 	DisplayName string
-	Color       string
-	IsRead      bool
-	IsWrite     bool
-	LastSyncAt  *int64
-	LastError   string
+	Color       string // the colour the server publishes
+	// ColorOverride is the colour the user picked in Settings. It is never
+	// written by discovery, so a manual choice survives every reload.
+	ColorOverride string
+	IsRead        bool
+	IsWrite       bool
+	LastSyncAt    *int64
+	LastError     string
 }
 
 // Calendar sources.
@@ -38,7 +42,7 @@ func CalendarID(source, url string) string {
 	return hex.EncodeToString(sum[:])[:16]
 }
 
-const calendarColumns = `id, source, url, display_name, color, is_read, is_write, last_sync_at, last_error`
+const calendarColumns = `id, source, url, display_name, color, color_override, is_read, is_write, last_sync_at, last_error`
 
 // UpsertCalendar registers or refreshes a calendar row.
 func (s *Store) UpsertCalendar(ctx context.Context, c Calendar) error {
@@ -52,7 +56,7 @@ func UpsertCalendarTx(tx *sql.Tx, c Calendar) error {
 	if c.ID == "" {
 		c.ID = CalendarID(c.Source, c.URL)
 	}
-	_, err := tx.Exec(`INSERT INTO calendars (`+calendarColumns+`)
+	_, err := tx.Exec(`INSERT INTO calendars (id, source, url, display_name, color, is_read, is_write, last_sync_at, last_error)
 		VALUES (?,?,?,?,?,?,?,?,?)
 		ON CONFLICT(id) DO UPDATE SET
 			source = excluded.source,
@@ -122,15 +126,17 @@ func (s *Store) ListCalendars(ctx context.Context) ([]Calendar, error) {
 			c        Calendar
 			name     sql.NullString
 			color    sql.NullString
+			override sql.NullString
 			lastSync sql.NullInt64
 			lastErr  sql.NullString
 		)
-		if err := rows.Scan(&c.ID, &c.Source, &c.URL, &name, &color,
+		if err := rows.Scan(&c.ID, &c.Source, &c.URL, &name, &color, &override,
 			&c.IsRead, &c.IsWrite, &lastSync, &lastErr); err != nil {
 			return nil, fmt.Errorf("store: scan calendar: %w", err)
 		}
 		c.DisplayName = strOrEmpty(name)
 		c.Color = strOrEmpty(color)
+		c.ColorOverride = strOrEmpty(override)
 		c.LastSyncAt = i64Ptr(lastSync)
 		c.LastError = strOrEmpty(lastErr)
 		out = append(out, c)
@@ -146,10 +152,11 @@ func (s *Store) WriteCalendar(ctx context.Context) (Calendar, error) {
 		lastErr  sql.NullString
 		name     sql.NullString
 		color    sql.NullString
+		override sql.NullString
 	)
 	err := s.db.QueryRowContext(ctx,
 		`SELECT `+calendarColumns+` FROM calendars WHERE is_write = 1 LIMIT 1`).
-		Scan(&c.ID, &c.Source, &c.URL, &name, &color, &c.IsRead, &c.IsWrite, &lastSync, &lastErr)
+		Scan(&c.ID, &c.Source, &c.URL, &name, &color, &override, &c.IsRead, &c.IsWrite, &lastSync, &lastErr)
 	if err == sql.ErrNoRows {
 		return Calendar{}, fmt.Errorf("store: write calendar: %w", ErrNotFound)
 	}
@@ -158,9 +165,31 @@ func (s *Store) WriteCalendar(ctx context.Context) (Calendar, error) {
 	}
 	c.DisplayName = strOrEmpty(name)
 	c.Color = strOrEmpty(color)
+	c.ColorOverride = strOrEmpty(override)
 	c.LastSyncAt = i64Ptr(lastSync)
 	c.LastError = strOrEmpty(lastErr)
 	return c, nil
+}
+
+// SetCalendarColor stores the user's colour override of one calendar. An empty
+// colour clears it, so the server colour applies again.
+func (s *Store) SetCalendarColor(ctx context.Context, calendarID, color string) error {
+	if strings.TrimSpace(calendarID) == "" {
+		return fmt.Errorf("store: set calendar colour: empty calendar id")
+	}
+	res, err := s.db.ExecContext(ctx,
+		`UPDATE calendars SET color_override = ? WHERE id = ?`, nullStr(color), calendarID)
+	if err != nil {
+		return fmt.Errorf("store: set calendar colour %q: %w", calendarID, err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("store: set calendar colour %q: %w", calendarID, err)
+	}
+	if n == 0 {
+		return fmt.Errorf("store: calendar %q: %w", calendarID, ErrNotFound)
+	}
+	return nil
 }
 
 // --------------------------------------------------------- external_events

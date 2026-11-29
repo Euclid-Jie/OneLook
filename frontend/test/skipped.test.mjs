@@ -217,7 +217,7 @@ test('App.vue renders the 已跳过 entry and routes the restore to the store', 
   assert.match(app, /import SkippedList from '\.\/components\/SkippedList\.vue'/)
   assert.match(app, /data-testid="open-skipped"/)
   assert.match(app, /:disabled="!skippedCount"/)
-  assert.match(app, /:items="store\.visibleSkipped"/)
+  assert.match(app, /:items="store\.skipped"/)
   assert.match(app, /:projects="store\.projects"/)
   assert.match(app, /skippedButtonLabel/)
   assert.match(app, /await store\.restoreSkipped\(id\)/)
@@ -227,7 +227,7 @@ test('App.vue renders the 已跳过 entry and routes the restore to the store', 
   assert.match(store, /async restoreSkipped\(id\)[\s\S]{0,120}RestoreOccurrence/)
 
   // The panel renders the reason + the restore button per row, and the project
-  // label so a filtered list still says which project each skip belongs to.
+  // label so a skipped row still says which archive folder it belongs to.
   const panel = src('src', 'components', 'SkippedList.vue')
   assert.match(panel, /skippedRows\(props\.items, props\.projects\)/)
   assert.match(panel, /data-testid="skipped-restore"/)

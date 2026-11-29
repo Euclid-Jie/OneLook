@@ -231,10 +231,6 @@ function dismissWarnings() {
         </div>
 
         <div class="field-row">
-          <label class="field-check">
-            <input v-model="draft.allDay" type="checkbox" data-testid="series-allday" />
-            <span>全天</span>
-          </label>
           <label class="field">
             <span>开始日期</span>
             <input v-model="draft.startDate" type="date" data-testid="series-start-date" />
@@ -246,6 +242,10 @@ function dismissWarnings() {
           <label v-if="!draft.allDay" class="field">
             <span>时长（分钟）</span>
             <input v-model.number="draft.durationMinutes" type="number" min="1" max="1440" step="5" />
+          </label>
+          <label class="field-check field-check-tail">
+            <input v-model="draft.allDay" type="checkbox" data-testid="series-allday" />
+            <span>全天</span>
           </label>
         </div>
 

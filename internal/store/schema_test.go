@@ -110,8 +110,13 @@ func TestSchemaVersionAndTables(t *testing.T) {
 	if !strings.Contains(ddl, "REFERENCES projects(id) ON DELETE SET NULL") {
 		t.Fatalf("series.project_id has no ON DELETE SET NULL foreign key:\n%s", ddl)
 	}
-	if v, err := s.SchemaVersion(); err != nil || v != 3 {
-		t.Fatalf("SchemaVersion = %d, %v; want 3", v, err)
+	if v, err := s.SchemaVersion(); err != nil || v != SchemaVersion {
+		t.Fatalf("SchemaVersion = %d, %v; want %d", v, err, SchemaVersion)
+	}
+
+	// Schema version 4: the user's calendar-colour override.
+	if !columnsOf(t, s, "calendars")["color_override"] {
+		t.Error("calendars.color_override is missing after migration 4")
 	}
 }
 

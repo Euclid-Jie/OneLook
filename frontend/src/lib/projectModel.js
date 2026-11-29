@@ -1,10 +1,11 @@
 // Project model (方案 A: 侧栏分组 + 项目管理弹窗).
 //
-// A project is a local label over series. It never touches occurrences, the
-// iCloud projection or the external read-only calendars, so ALL filtering in
-// this module is display-only:
-//   - only occurrences with source === 'local' are ever filtered;
-//   - external events always stay visible, whatever the selected project is.
+// A project is an ARCHIVE, not a filter. It files series into a folder so a
+// finished piece of work can be put away; it never narrows the week grid. The
+// week always shows every plan plus the read-only external calendars, whatever
+// project is expanded or archived:
+//   - no filter state exists anywhere in this module;
+//   - occurrences and the "已跳过" list are always the full lists.
 //
 // The backend returns real projects plus ONE synthetic 未分组 bucket
 // (`id: ''`, `isUngrouped: true`, seriesCount of the series without a project).
@@ -97,40 +98,70 @@ export function projectLabel(projectId, projects = []) {
   return found ? found.name : UNGROUPED_LABEL
 }
 
-// projectSwatch is the dot colour of a project row (未分组 has a neutral dot).
+// projectSwatch is the colour of a project row (未分组 keeps a neutral swatch).
 export function projectSwatch(project) {
   if (!project || project.ungrouped || !project.color) return UNGROUPED_SWATCH
   return project.color
 }
 
-// projectBuckets builds the sidebar groups: every visible project plus 未分组.
+// projectShelves splits the sidebar into the open shelf and the archive.
 //
-// Archived projects are hidden from the sidebar — unless they are the ACTIVE
-// filter, otherwise the selection would silently disappear (and the week would
-// look filtered by something invisible).
-export function projectBuckets({ projects = [], ungrouped = null, selectedId = null } = {}) {
+// 未分组 is part of the open shelf: it is where every un-filed plan lives, not a
+// project a user can archive. Archived projects keep their swatch and count and
+// fold into their own group — they are put away, not deleted.
+export function projectShelves({ projects = [], ungrouped = null } = {}) {
   const rows = (Array.isArray(projects) ? projects : [])
     .filter((p) => p && typeof p.id === 'string' && p.id !== UNGROUPED_ID)
     .map((p) => ({
       id: p.id,
       name: p.name,
       color: projectSwatch(p),
+      sortOrder: toInt(p.sortOrder, 0),
       seriesCount: toCount(p.seriesCount),
       isArchived: p.isArchived === true,
       ungrouped: false,
-      selected: selectedId === p.id,
     }))
-    .filter((p) => !p.isArchived || p.selected)
-  rows.push({
+  const open = rows.filter((p) => !p.isArchived)
+  const archived = rows.filter((p) => p.isArchived)
+  open.push({
     id: UNGROUPED_ID,
     name: UNGROUPED_LABEL,
     color: UNGROUPED_SWATCH,
+    sortOrder: 0,
     seriesCount: toCount(ungrouped && ungrouped.seriesCount),
     isArchived: false,
     ungrouped: true,
-    selected: selectedId === UNGROUPED_ID,
   })
-  return rows
+  return { open, archived }
+}
+
+// seriesByProject groups the ListSeries reply for the sidebar shelf.
+//
+// A project row expands into its tasks; a task with an RRULE is a recurring one
+// and carries the 循环 tag. Rows are defensive: a null reply, a blank id or a
+// missing title must never break the shelf.
+export function seriesByProject(series) {
+  const out = {}
+  for (const raw of Array.isArray(series) ? series : []) {
+    if (!raw || typeof raw !== 'object' || typeof raw.id !== 'string' || raw.id.trim() === '') continue
+    const projectId = typeof raw.projectId === 'string' ? raw.projectId : ''
+    const title = typeof raw.title === 'string' && raw.title.trim() ? raw.title.trim() : '（无标题）'
+    const rrule = typeof raw.rrule === 'string' ? raw.rrule.trim() : ''
+    const task = {
+      id: raw.id,
+      title,
+      projectId,
+      rrule,
+      recurring: rrule !== '',
+      isActive: raw.isActive !== false,
+    }
+    if (!out[projectId]) out[projectId] = []
+    out[projectId].push(task)
+  }
+  for (const key of Object.keys(out)) {
+    out[key].sort((a, b) => a.title.localeCompare(b.title, 'zh-Hans-CN'))
+  }
+  return out
 }
 
 // projectOptions feeds the series dialog dropdown: 未分组 first, the projects the
@@ -148,47 +179,16 @@ export function projectOptions(projects = [], currentId = '') {
   return options
 }
 
-// isKnownProject reports whether a filter id points at something that exists.
-// "" (未分组) is always valid.
-export function isKnownProject(id, projects = []) {
-  if (id === null || id === undefined) return false
-  const value = String(id)
-  if (value === UNGROUPED_ID) return true
-  return (Array.isArray(projects) ? projects : []).some((p) => p && p.id === value)
-}
-
-// toggleProjectFilter is the "click to filter, click again to cancel" rule.
-export function toggleProjectFilter(current, next) {
-  if (next === null || next === undefined) return null
-  const id = String(next)
-  if (id !== UNGROUPED_ID && id.trim() === '') return null
-  return current === id ? null : id
-}
-
-// filterOccurrences applies the selected project to LOCAL occurrences only.
-// External read-only events are never filtered: they have no project at all.
-export function filterOccurrences(occurrences, selectedId) {
-  const list = Array.isArray(occurrences) ? occurrences : []
-  if (selectedId === null || selectedId === undefined) return list
-  const wanted = String(selectedId)
-  return list.filter((occ) => {
-    if (!occ || typeof occ !== 'object') return false
-    if (occ.source !== 'local') return true
-    const id = occ.projectId === null || occ.projectId === undefined ? '' : String(occ.projectId)
-    return id === wanted
-  })
-}
-
-// filterSkipped applies the SAME selection to the "已跳过" list.
-export function filterSkipped(items, selectedId) {
-  const list = Array.isArray(items) ? items : []
-  if (selectedId === null || selectedId === undefined) return list
-  const wanted = String(selectedId)
-  return list.filter((item) => {
-    if (!item || typeof item !== 'object') return false
-    const id = item.projectId === null || item.projectId === undefined ? '' : String(item.projectId)
-    return id === wanted
-  })
+// archivePatch is the one-click "归档"/"恢复" payload of a shelf row: every
+// field is sent, so a half-normalised row can never blank a name or a colour.
+export function archivePatch(project, isArchived) {
+  const draft = projectDraftFrom(project)
+  return {
+    name: draft.name,
+    color: draft.color,
+    sortOrder: draft.sortOrder,
+    isArchived: Boolean(isArchived),
+  }
 }
 
 // projectDraftFrom turns one project row into the editable form values.

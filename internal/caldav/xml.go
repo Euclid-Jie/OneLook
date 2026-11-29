@@ -24,13 +24,17 @@ type propstat struct {
 }
 
 type prop struct {
-	DisplayName          string       `xml:"DAV: displayname"`
-	ResourceType         resourceType `xml:"DAV: resourcetype"`
-	CalendarColor        string       `xml:"http://calendarserver.org/ns/ calendar-color"`
-	CurrentUserPrincipal hrefProp     `xml:"DAV: current-user-principal"`
-	CalendarHomeSet      hrefProp     `xml:"urn:ietf:params:xml:ns:caldav calendar-home-set"`
-	GetETag              string       `xml:"DAV: getetag"`
-	CalendarData         string       `xml:"urn:ietf:params:xml:ns:caldav calendar-data"`
+	DisplayName  string       `xml:"DAV: displayname"`
+	ResourceType resourceType `xml:"DAV: resourcetype"`
+	// CalendarColor is the calendarserver.org spelling (CalendarServer,
+	// Nextcloud, ...). AppleCalendarColor is the one iCloud actually answers
+	// with; asking for both is the only way to get a colour from every server.
+	CalendarColor        string   `xml:"http://calendarserver.org/ns/ calendar-color"`
+	AppleCalendarColor   string   `xml:"http://apple.com/ns/ical/ calendar-color"`
+	CurrentUserPrincipal hrefProp `xml:"DAV: current-user-principal"`
+	CalendarHomeSet      hrefProp `xml:"urn:ietf:params:xml:ns:caldav calendar-home-set"`
+	GetETag              string   `xml:"DAV: getetag"`
+	CalendarData         string   `xml:"urn:ietf:params:xml:ns:caldav calendar-data"`
 }
 
 type hrefProp struct {
@@ -93,9 +97,13 @@ const propfindHomeSetBody = `<?xml version="1.0" encoding="utf-8"?>
 <d:propfind xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">
 <d:prop><c:calendar-home-set/></d:prop></d:propfind>`
 
+// propfindCalendarsBody asks for the colour under BOTH namespaces: iCloud
+// publishes `apple.com/ns/ical` (that is where the Calendar.app colour lives),
+// other servers use `calendarserver.org/ns`. A server simply treats the other
+// one as an unknown property, so one round trip covers both.
 const propfindCalendarsBody = `<?xml version="1.0" encoding="utf-8"?>
-<d:propfind xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav" xmlns:cs="http://calendarserver.org/ns/">
-<d:prop><d:resourcetype/><d:displayname/><cs:calendar-color/></d:prop></d:propfind>`
+<d:propfind xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav" xmlns:cs="http://calendarserver.org/ns/" xmlns:a="http://apple.com/ns/ical/">
+<d:prop><d:resourcetype/><d:displayname/><cs:calendar-color/><a:calendar-color/></d:prop></d:propfind>`
 
 // propfindETagBody is the only property set OneLook ever asks the write
 // calendar for: getetag. It is used with Depth:0 (single-resource probe after a

@@ -10,9 +10,10 @@ import {
 import { usePlannerStore } from '../stores/planner.js'
 
 // Project management (方案 A): create / rename / recolour / reorder / archive /
-// restore / delete. Two rules the user must be able to see:
-//   - an archived project disappears from the sidebar and from the create
-//     dropdown, but stays HERE and can be restored;
+// restore / delete. The mental model is a filing cabinet, not a filter:
+//   - a project is an ARCHIVE folder; archiving it folds it away from the shelf
+//     and from the "new plan" dropdown, but the week grid keeps showing every
+//     plan (archived or not);
 //   - deleting a project only unbinds it: 日程不会被删除，只会变回未分组.
 const emit = defineEmits(['close'])
 
@@ -31,12 +32,14 @@ function draftFor(project) {
 }
 
 const rows = computed(() =>
-  store.projects.map((project) => ({
-    project,
-    draft: draftFor(project),
-    label: project.name,
-    dirty: isDirty(project),
-  })),
+  store.projects
+    .map((project) => ({
+      project,
+      draft: draftFor(project),
+      label: project.name,
+      dirty: isDirty(project),
+    }))
+    .sort((a, b) => Number(a.project.isArchived) - Number(b.project.isArchived)),
 )
 
 const archivedCount = computed(() => store.projects.filter((p) => p.isArchived).length)
@@ -138,7 +141,7 @@ async function create() {
   <div class="dialog-backdrop" @click.self="emit('close')">
     <section class="dialog dialog-projects" data-testid="project-dialog">
       <header class="dialog-head">
-        <h2>项目管理</h2>
+        <h2>项目归档</h2>
         <span class="dialog-count">{{ store.projects.length }} 个项目<span v-if="archivedCount">（{{ archivedCount }} 个已归档）</span></span>
         <button type="button" class="dialog-close" data-testid="project-close" @click="emit('close')">×</button>
       </header>
@@ -164,6 +167,7 @@ async function create() {
           >
             <div class="project-manage-main">
               <input v-model="row.draft.name" type="text" maxlength="60" :aria-label="`${row.project.name} 名称`" />
+              <span v-if="row.project.isArchived" class="badge" data-testid="project-archived-badge">已归档</span>
               <input v-model="row.draft.color" type="color" :aria-label="`${row.project.name} 颜色`" />
               <input
                 v-model.number="row.draft.sortOrder"
@@ -175,7 +179,6 @@ async function create() {
             </div>
             <div class="project-manage-meta">
               <span class="project-series">{{ row.project.seriesCount }} 个系列</span>
-              <span v-if="row.project.isArchived" class="badge" data-testid="project-archived-badge">已归档</span>
               <button
                 type="button"
                 class="btn btn-ghost btn-compact"
@@ -241,7 +244,7 @@ async function create() {
 
         <p v-if="error" class="notice notice-error">{{ error }}</p>
         <p class="dialog-hint">
-          归档的项目会从侧栏和「新建系列」的项目下拉里隐藏，但仍可在这里恢复。允许重名，用 ID 区分。
+          归档是收纳，不是筛选：归档的项目从侧栏收起、不再出现在新建计划的下拉里，但周视图依旧显示它的全部日程，随时可以恢复。允许重名，用 ID 区分。
         </p>
       </div>
 

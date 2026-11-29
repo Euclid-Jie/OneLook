@@ -67,8 +67,8 @@ export function skipReasonLine(occurrence) {
 }
 
 // skippedRow maps one OccurrenceView to what the panel renders. `projects` is the
-// project list, so a row can show 项目名 / 未分组 next to the reason (the project
-// filter applies to this list exactly like it does to the week grid).
+// project list, so a row can show 项目名 / 未分组 next to the reason (a project is
+// an archive folder, so this list is never filtered by one).
 export function skippedRow(occurrence, projects = []) {
   const skipReason = occurrence?.skipReason || ''
   const projectId = typeof occurrence?.projectId === 'string' ? occurrence.projectId : ''

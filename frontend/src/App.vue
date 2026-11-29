@@ -10,9 +10,14 @@ import SettingsDialog from './components/SettingsDialog.vue'
 import SkippedList from './components/SkippedList.vue'
 import WeekCalendar from './components/WeekCalendar.vue'
 import { isConnected, on } from './lib/bridge.js'
-import { sidebarCalendarBadge, sidebarCalendarLabel } from './lib/sidebarModel.js'
+import {
+  LOCAL_CALENDAR_ID,
+  calendarSwatch,
+  sidebarCalendarBadge,
+  sidebarCalendarLabel,
+} from './lib/sidebarModel.js'
 import { skippedButtonLabel, skippedButtonTitle } from './lib/skippedModel.js'
-import { toDateKey } from './lib/weekView.js'
+import { formatRangeLabel, formatSyncTime } from './lib/weekView.js'
 import { usePlannerStore } from './stores/planner.js'
 
 const SIDEBAR_STORAGE_KEY = 'onelook.sidebar.collapsed'
@@ -34,41 +39,106 @@ const skippedOpen = ref(false)
 const skippedBusyId = ref('')
 
 // --------------------------------------------------------------- layout state
-// The sidebar remembers its folded state; 160px open / 40px folded.
+// The sidebar remembers its folded state; 188px open / 44px folded.
 const sidebarCollapsed = ref(readSidebarCollapsed())
+const archivedOpen = ref(false)
 
 const rangeLabel = computed(() => {
   const { startMs, endMs } = store.range || {}
-  if (!startMs || !endMs) return ''
-  const last = new Date(endMs - 1)
-  return `${toDateKey(startMs).slice(5).replace('-', '/')} — ${last.getMonth() + 1}/${last.getDate()}`
+  return formatRangeLabel(startMs, endMs)
 })
 
+// The header says what the LED means, and when the last round finished: "空闲"
+// alone told the user nothing.
 const stateLabel = computed(() => {
   if (store.syncStatus.state === 'syncing') return '同步中'
   if (store.syncStatus.state === 'error') return '同步失败'
-  return '空闲'
+  const at = formatSyncTime(store.syncStatus.lastSyncAt)
+  return at ? `已同步 ${at}` : '尚未同步'
 })
 
-const localCount = computed(() => store.localOccurrences.length)
 const externalCount = computed(() => store.externalOccurrences.length)
 
-// -------------------------------------------------------------- project state
-// The sidebar project filter is display-only; the week grid renders the
-// filtered view while external read-only events always stay (方案 A).
-const selectedProject = computed(
-  () => store.projectBuckets.find((bucket) => bucket.selected) || null,
-)
-const selectedProjectName = computed(() => (selectedProject.value ? selectedProject.value.name : ''))
+// -------------------------------------------------------------- project shelf
+// A project is an archive folder, not a filter: clicking a row opens the
+// manager, the hover action files it away (or brings it back). The week grid
+// never narrows.
+const shelves = computed(() => store.projectShelves)
 
-function projectRowTitle(bucket) {
-  const count = `${bucket.seriesCount} 个系列`
-  if (bucket.selected) return `${bucket.name} · ${count} · 点击取消筛选`
-  return `${bucket.name} · ${count} · 点击只看这个项目`
+// A project row expands into the tasks filed under it; it is a folder you open,
+// never a filter over the week. The expanded set is UI state only.
+const expandedProjects = ref([])
+
+function projectKey(id) {
+  return typeof id === 'string' ? id : ''
+}
+
+function isProjectExpanded(id) {
+  return expandedProjects.value.includes(projectKey(id))
+}
+
+function toggleProject(id) {
+  const key = projectKey(id)
+  expandedProjects.value = expandedProjects.value.includes(key)
+    ? expandedProjects.value.filter((item) => item !== key)
+    : [...expandedProjects.value, key]
+}
+
+// A folded sidebar has no room for the task list: a click opens the manager.
+function activateProject(id) {
+  if (sidebarCollapsed.value) {
+    projectsOpen.value = true
+    return
+  }
+  toggleProject(id)
+}
+
+function projectTasks(id) {
+  return store.seriesByProject[projectKey(id)] || []
+}
+
+function taskTitle(task) {
+  const kind = task.recurring ? '循环' : '一次性'
+  return `${task.title} · ${kind}${task.isActive ? '' : ' · 已停用'}`
+}
+
+async function editSeries(id) {
+  if (!id) return
+  try {
+    seriesDialog.value = { series: await store.getSeries(id), prefill: {} }
+  } catch {
+    /* the store already surfaced the error */
+  }
+}
+
+function calendarCount(calendar) {
+  if (!calendar) return 0
+  const id = calendar.local ? LOCAL_CALENDAR_ID : calendar.id
+  return store.calendarCounts[id] || 0
+}
+
+function calendarRowTitle(calendar) {
+  const label = sidebarCalendarLabel(calendar)
+  const badge = sidebarCalendarBadge(calendar)
+  return `${label} · ${badge} · 本周 ${calendarCount(calendar)} 条`
+}
+
+function projectRowTitle(row) {
+  const action = isProjectExpanded(row.id) ? '点击收起任务' : '点击展开任务'
+  return `${row.name} · ${row.seriesCount} 个系列 · ${action}`
+}
+
+async function setArchived(row, isArchived) {
+  if (!row || !row.id) return
+  try {
+    await store.setProjectArchived(row, isArchived)
+  } catch {
+    /* the store already surfaced the error */
+  }
 }
 
 // ------------------------------------------------------------------ skipped UI
-const skippedCount = computed(() => store.visibleSkippedCount)
+const skippedCount = computed(() => store.skippedCount)
 const skippedLabel = computed(() => skippedButtonLabel(skippedCount.value))
 const skippedTitle = computed(() => skippedButtonTitle(skippedCount.value))
 
@@ -90,11 +160,9 @@ function onOpenMenu({ occurrence, x, y }) {
 }
 
 function onCreateAt(draft) {
-  // A new plan inherits the active project filter, otherwise it would be created
-  // into a bucket the user is not looking at.
-  const prefill = { ...draft }
-  if (store.projectFilter !== null) prefill.projectId = store.projectFilter
-  seriesDialog.value = { series: null, prefill }
+  // A new plan starts 未分组 unless the user files it: a project is an archive
+  // folder, not a lens on the week.
+  seriesDialog.value = { series: null, prefill: { ...draft } }
 }
 
 // Five-item menu dispatch (PLAN 8.1).
@@ -257,19 +325,21 @@ onBeforeUnmount(() => {
 <template>
   <div class="app-shell">
     <header class="app-toolbar">
-      <div class="app-title">
-        <strong>OneLook</strong>
-        <span class="app-range">{{ rangeLabel }}</span>
-      </div>
-      <nav class="app-nav">
-        <button type="button" class="btn btn-ghost btn-compact" @click="calendarRef?.prev()">上一周</button>
-        <button type="button" class="btn btn-ghost btn-compact" @click="calendarRef?.today()">今天</button>
-        <button type="button" class="btn btn-ghost btn-compact" @click="calendarRef?.next()">下一周</button>
+      <span class="app-mark">OneLook</span>
+      <span class="app-range">{{ rangeLabel }}</span>
+
+      <nav class="app-nav" aria-label="切换周">
+        <button type="button" class="nav-key" @click="calendarRef?.prev()">上一周</button>
+        <button type="button" class="nav-key" @click="calendarRef?.today()">今天</button>
+        <button type="button" class="nav-key" @click="calendarRef?.next()">下一周</button>
       </nav>
+
       <div class="app-status" :data-state="store.syncStatus.state">
-        <span class="dot"></span>
+        <span class="dot" aria-hidden="true"></span>
         <span class="status-text">{{ stateLabel }}</span>
-        <span v-if="store.syncStatus.pendingChanges" class="pending">待推送 {{ store.syncStatus.pendingChanges }}</span>
+        <span v-if="store.syncStatus.pendingChanges" class="pending">
+          待推送 {{ store.syncStatus.pendingChanges }}
+        </span>
         <button
           type="button"
           class="btn btn-ghost btn-compact"
@@ -303,6 +373,7 @@ onBeforeUnmount(() => {
         data-testid="sidebar"
       >
         <div class="sidebar-head">
+          <h3 v-if="!sidebarCollapsed">日历</h3>
           <button
             type="button"
             class="sidebar-toggle"
@@ -313,7 +384,6 @@ onBeforeUnmount(() => {
           >
             {{ sidebarCollapsed ? '»' : '«' }}
           </button>
-          <h3 v-if="!sidebarCollapsed">日历</h3>
         </div>
 
         <ul class="calendar-list">
@@ -321,24 +391,27 @@ onBeforeUnmount(() => {
             v-for="cal in store.sidebarCalendars"
             :key="cal.id"
             class="calendar-item"
-            :title="sidebarCalendarLabel(cal)"
+            :class="{ 'is-local': cal.local }"
+            :title="calendarRowTitle(cal)"
             :data-calendar-id="cal.id"
           >
-            <span class="swatch" :style="{ background: cal.color || (cal.local ? '#2f6fed' : '#8a94a6') }"></span>
+            <span
+              class="swatch"
+              :style="cal.local ? { background: calendarSwatch(cal) } : { borderColor: calendarSwatch(cal) }"
+            ></span>
             <template v-if="!sidebarCollapsed">
               <span class="calendar-name">{{ sidebarCalendarLabel(cal) }}</span>
-              <span v-if="cal.local" class="count">{{ localCount }}</span>
-              <span v-else class="badge">{{ sidebarCalendarBadge(cal) }}</span>
+              <span class="count">{{ calendarCount(cal) }}</span>
             </template>
           </li>
         </ul>
 
         <div class="project-section" data-testid="project-section">
           <div class="project-head">
-            <h3 v-if="!sidebarCollapsed">项目</h3>
+            <h3 v-if="!sidebarCollapsed">项目归档</h3>
             <button
               type="button"
-              class="btn btn-ghost btn-compact"
+              class="project-manage"
               data-testid="open-projects"
               title="项目管理：新建 / 改名 / 颜色 / 排序 / 归档 / 删除"
               @click="projectsOpen = true"
@@ -349,41 +422,126 @@ onBeforeUnmount(() => {
 
           <ul class="project-list" data-testid="project-list">
             <li
-              v-for="bucket in store.projectBuckets"
-              :key="bucket.id || 'ungrouped'"
-              class="project-item"
-              :class="{ 'is-selected': bucket.selected, 'is-archived': bucket.isArchived }"
-              :data-project-id="bucket.id"
-              :data-selected="bucket.selected ? 'true' : 'false'"
-              :title="projectRowTitle(bucket)"
-              @click="store.setProjectFilter(bucket.id)"
+              v-for="row in shelves.open"
+              :key="row.id || 'ungrouped'"
+              class="project-group"
+              :class="{ 'is-expanded': isProjectExpanded(row.id) }"
             >
-              <span class="swatch" :style="{ background: bucket.color }"></span>
-              <template v-if="!sidebarCollapsed">
-                <span class="project-name">{{ bucket.name }}</span>
-                <span v-if="bucket.isArchived" class="badge">已归档</span>
-                <span class="count">{{ bucket.seriesCount }}</span>
-              </template>
+              <div class="project-item" :class="{ 'is-ungrouped': row.ungrouped }" :data-project-id="row.id">
+                <button
+                  type="button"
+                  class="project-open"
+                  :title="projectRowTitle(row)"
+                  :aria-expanded="isProjectExpanded(row.id) ? 'true' : 'false'"
+                  @click="activateProject(row.id)"
+                >
+                  <span class="project-caret" aria-hidden="true">›</span>
+                  <span class="swatch" :style="{ background: row.color }"></span>
+                  <template v-if="!sidebarCollapsed">
+                    <span class="project-name">{{ row.name }}</span>
+                    <span class="count">{{ row.seriesCount }}</span>
+                  </template>
+                </button>
+                <button
+                  v-if="row.id && !sidebarCollapsed"
+                  type="button"
+                  class="project-action"
+                  :title="`归档「${row.name}」`"
+                  :aria-label="`归档「${row.name}」`"
+                  @click.stop="setArchived(row, true)"
+                >
+                  归档
+                </button>
+              </div>
+
+              <ul v-if="!sidebarCollapsed && isProjectExpanded(row.id)" class="series-list">
+                <li
+                  v-for="task in projectTasks(row.id)"
+                  :key="task.id"
+                  class="series-item"
+                  :class="{ 'is-off': !task.isActive }"
+                >
+                  <button type="button" class="series-open" :title="taskTitle(task)" @click.stop="editSeries(task.id)">
+                    <span class="series-title">{{ task.title }}</span>
+                    <span v-if="task.recurring" class="series-tag">↻ 循环</span>
+                    <span v-else-if="!task.isActive" class="series-tag is-off">停用</span>
+                  </button>
+                </li>
+                <li v-if="!projectTasks(row.id).length" class="series-empty">这个项目还没有任务</li>
+              </ul>
             </li>
           </ul>
 
-          <button
-            v-if="!sidebarCollapsed && store.projectFilter !== null"
-            type="button"
-            class="btn btn-ghost btn-compact project-clear"
-            data-testid="project-filter-clear"
-            title="取消项目筛选"
-            @click="store.clearProjectFilter()"
-          >
-            取消筛选：{{ selectedProjectName }}
-          </button>
+          <template v-if="shelves.archived.length">
+            <button
+              type="button"
+              class="archived-toggle"
+              :aria-expanded="archivedOpen ? 'true' : 'false'"
+              data-testid="archived-toggle"
+              @click="archivedOpen = !archivedOpen"
+            >
+              <span class="caret" aria-hidden="true">›</span>
+              <span v-if="!sidebarCollapsed">已归档 {{ shelves.archived.length }}</span>
+            </button>
+            <ul v-if="archivedOpen" class="project-list archived-list">
+              <li
+                v-for="row in shelves.archived"
+                :key="row.id"
+                class="project-group"
+                :class="{ 'is-expanded': isProjectExpanded(row.id) }"
+              >
+                <div class="project-item is-archived" :data-project-id="row.id">
+                  <button
+                    type="button"
+                    class="project-open"
+                    :title="projectRowTitle(row)"
+                    :aria-expanded="isProjectExpanded(row.id) ? 'true' : 'false'"
+                    @click="activateProject(row.id)"
+                  >
+                    <span class="project-caret" aria-hidden="true">›</span>
+                    <span class="swatch" :style="{ background: row.color }"></span>
+                    <template v-if="!sidebarCollapsed">
+                      <span class="project-name">{{ row.name }}</span>
+                      <span class="count">{{ row.seriesCount }}</span>
+                    </template>
+                  </button>
+                  <button
+                    v-if="!sidebarCollapsed"
+                    type="button"
+                    class="project-action"
+                    :title="`恢复「${row.name}」`"
+                    :aria-label="`恢复「${row.name}」`"
+                    @click.stop="setArchived(row, false)"
+                  >
+                    恢复
+                  </button>
+                </div>
+
+                <ul v-if="!sidebarCollapsed && isProjectExpanded(row.id)" class="series-list">
+                  <li
+                    v-for="task in projectTasks(row.id)"
+                    :key="task.id"
+                    class="series-item"
+                    :class="{ 'is-off': !task.isActive }"
+                  >
+                    <button type="button" class="series-open" :title="taskTitle(task)" @click.stop="editSeries(task.id)">
+                      <span class="series-title">{{ task.title }}</span>
+                      <span v-if="task.recurring" class="series-tag">↻ 循环</span>
+                      <span v-else-if="!task.isActive" class="series-tag is-off">停用</span>
+                    </button>
+                  </li>
+                  <li v-if="!projectTasks(row.id).length" class="series-empty">这个项目还没有任务</li>
+                </ul>
+              </li>
+            </ul>
+          </template>
         </div>
 
         <p v-if="!sidebarCollapsed && !store.calendars.length" class="calendar-empty">
           未登记日历 — 在设置里填写凭据后点“加载日历”
         </p>
         <p v-else-if="!sidebarCollapsed" class="sidebar-note">
-          外部事件 {{ externalCount }} 条（只读，不可拖拽）· 已跳过 {{ skippedCount }} 条
+          外部日历只读 {{ externalCount }} 条 · 已跳过 {{ skippedCount }} 条
         </p>
       </aside>
 
@@ -397,7 +555,8 @@ onBeforeUnmount(() => {
         </ul>
         <WeekCalendar
           ref="calendarRef"
-          :occurrences="store.visibleOccurrences"
+          :occurrences="store.occurrences"
+          :calendar-colors="store.calendarColors"
           :initial-date="store.weekAnchor"
           @range-change="onRangeChange"
           @open-menu="onOpenMenu"
@@ -411,7 +570,7 @@ onBeforeUnmount(() => {
 
     <SkippedList
       v-if="skippedOpen"
-      :items="store.visibleSkipped"
+      :items="store.skipped"
       :projects="store.projects"
       :busy-id="skippedBusyId"
       @restore="onRestoreSkipped"

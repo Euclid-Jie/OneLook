@@ -10,6 +10,8 @@
 // an unticked calendar can still be ticked there: the two lists are different
 // data sources on purpose.
 
+import { swatchForCalendar } from './calendarColors.js'
+
 export const LOCAL_CALENDAR_ID = 'local'
 
 // LOCAL_CALENDAR is the "本地计划" entry the sidebar always shows first.
@@ -47,4 +49,13 @@ export function sidebarCalendarBadge(calendar) {
   if (!calendar) return ''
   if (calendar.source === 'local') return '本地'
   return '只读'
+}
+
+// calendarSwatch is the colour painted next to a calendar name: 本地计划 uses
+// the ink of the local plans themselves, every external calendar uses the
+// colour the server publishes (or its stable fallback).
+export function calendarSwatch(calendar) {
+  if (!calendar) return swatchForCalendar('', '')
+  if (calendar.local || calendar.source === 'local') return 'var(--ol-ink)'
+  return swatchForCalendar(calendar.id, calendar.color)
 }

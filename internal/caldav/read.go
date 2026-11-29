@@ -175,26 +175,92 @@ func (c *ReadClient) enumerate(ctx context.Context, collectionURL string) ([]Cal
 		if err != nil {
 			continue
 		}
+		// Aggregate every successful propstat of this response BEFORE reading the
+		// properties. Servers are free to split one resource over several
+		// propstats (resourcetype in one, calendar-color in another); reading only
+		// the propstat that carried resourcetype is exactly why iCloud colours
+		// stayed empty.
+		var display, color string
+		isCalendar := false
+		answered := false
 		for _, ps := range r.Propstats {
-			if !isSuccessStatus(ps.Status) && ps.Status != "" {
+			if ps.Status != "" && !isSuccessStatus(ps.Status) {
 				continue
 			}
-			if !ps.Prop.ResourceType.isCalendar() {
-				continue
+			answered = true
+			if display == "" {
+				display = strings.TrimSpace(ps.Prop.DisplayName)
 			}
-			display := strings.TrimSpace(ps.Prop.DisplayName)
-			out = append(out, Calendar{
-				URL:              abs,
-				DisplayName:      display,
-				Color:            strings.TrimSpace(ps.Prop.CalendarColor),
-				IsWriteCandidate: strings.EqualFold(display, WriteCalendarName),
-			})
+			if color == "" {
+				color = firstColor(ps.Prop.AppleCalendarColor, ps.Prop.CalendarColor)
+			}
+			if ps.Prop.ResourceType.isCalendar() {
+				isCalendar = true
+			}
 		}
+		if !answered || !isCalendar {
+			continue
+		}
+		out = append(out, Calendar{
+			URL:              abs,
+			DisplayName:      display,
+			Color:            normalizeCalendarColor(color),
+			IsWriteCandidate: strings.EqualFold(display, WriteCalendarName),
+		})
 	}
 	if len(out) == 0 {
 		return nil, fmt.Errorf("%w: no calendar collections below %s", ErrMalformed, redactURL(collectionURL))
 	}
 	return out, nil
+}
+
+// firstColor returns the first non-blank calendar colour of a propstat.
+func firstColor(values ...string) string {
+	for _, v := range values {
+		if s := strings.TrimSpace(v); s != "" {
+			return s
+		}
+	}
+	return ""
+}
+
+// normalizeCalendarColor turns a CalDAV colour value into #rrggbb.
+//
+// iCloud stores #RRGGBBAA under the Apple iCal namespace, CalendarServer uses
+// #RRGGBB (sometimes without the '#'). Alpha carries no meaning for a calendar
+// swatch, so it is dropped; anything that is not a plain hex value degrades to
+// "" and the UI falls back to its own palette instead of painting garbage.
+func normalizeCalendarColor(raw string) string {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return ""
+	}
+	s = strings.TrimPrefix(s, "#")
+	switch len(s) {
+	case 4:
+		s = s[:3] // #RGBA: the alpha channel has no meaning here
+		fallthrough
+	case 3:
+		expanded := make([]byte, 0, 6)
+		for i := 0; i < len(s); i++ {
+			expanded = append(expanded, s[i], s[i])
+		}
+		s = string(expanded)
+	case 8:
+		s = s[:6]
+	case 6:
+	default:
+		return ""
+	}
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		isDigit := c >= '0' && c <= '9'
+		isHex := (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')
+		if !isDigit && !isHex {
+			return ""
+		}
+	}
+	return "#" + strings.ToLower(s)
 }
 
 // FetchEvents runs calendar-query over one READ-ONLY calendar and returns the

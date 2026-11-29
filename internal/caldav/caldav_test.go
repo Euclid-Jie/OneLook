@@ -116,13 +116,20 @@ const homeSetDoc = `<?xml version="1.0" encoding="utf-8"?>
 </D:multistatus>`
 
 const calendarsDoc = `<?xml version="1.0" encoding="utf-8"?>
-<D:multistatus xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav" xmlns:CS="http://calendarserver.org/ns/">
+<D:multistatus xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav" xmlns:CS="http://calendarserver.org/ns/" xmlns:A="http://apple.com/ns/ical/">
   <D:response><D:href>/123/calendars/</D:href>
     <D:propstat><D:prop><D:resourcetype><D:collection/></D:resourcetype><D:displayname></D:displayname></D:prop>
     <D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response>
   <D:response><D:href>/123/calendars/work/</D:href>
     <D:propstat><D:prop><D:resourcetype><D:collection/><C:calendar/></D:resourcetype>
       <D:displayname>work</D:displayname><CS:calendar-color>#FF2968FF</CS:calendar-color></D:prop>
+    <D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response>
+  <D:response><D:href>/123/calendars/home/</D:href>
+    <D:propstat><D:prop><D:resourcetype><D:collection/><C:calendar/></D:resourcetype></D:prop>
+    <D:status>HTTP/1.1 200 OK</D:status></D:propstat>
+    <D:propstat><D:prop><D:displayname>home</D:displayname></D:prop>
+    <D:status>HTTP/1.1 200 OK</D:status></D:propstat>
+    <D:propstat><D:prop><A:calendar-color>#1BADF8FF</A:calendar-color></D:prop>
     <D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response>
   <D:response><D:href>/123/calendars/sp-sync/</D:href>
     <D:propstat><D:prop><D:resourcetype><D:collection/><C:calendar/></D:resourcetype>
@@ -194,26 +201,39 @@ func TestWriteBoundaryReadPathNeverWrites(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Discover: %v", err)
 	}
-	if len(cals) != 2 {
-		t.Fatalf("calendars = %d; want 2", len(cals))
+	if len(cals) != 3 {
+		t.Fatalf("calendars = %d; want 3", len(cals))
 	}
-	var work, spSync *Calendar
+	var work, home, spSync *Calendar
 	for i := range cals {
 		switch cals[i].DisplayName {
 		case "work":
 			work = &cals[i]
+		case "home":
+			home = &cals[i]
 		case "Sp Sync":
 			spSync = &cals[i]
 		}
 	}
-	if work == nil || spSync == nil {
-		t.Fatalf("calendars = %+v; want work and Sp Sync", cals)
+	if work == nil || home == nil || spSync == nil {
+		t.Fatalf("calendars = %+v; want work, home and Sp Sync", cals)
 	}
 	if work.IsWriteCandidate {
 		t.Fatal("work must not be a write candidate")
 	}
 	if !spSync.IsWriteCandidate {
 		t.Fatal("Sp Sync must be recognised as the write candidate")
+	}
+	// Colours: the calendarserver spelling and the Apple one both arrive, and
+	// the 8-digit iCloud value loses its alpha channel.
+	if work.Color != "#ff2968" {
+		t.Fatalf("work colour = %q; want #ff2968", work.Color)
+	}
+	if home.Color != "#1badf8" {
+		t.Fatalf("home colour = %q; want #1badf8 (apple.com/ns/ical)", home.Color)
+	}
+	if spSync.Color != "" {
+		t.Fatalf("Sp Sync colour = %q; want empty", spSync.Color)
 	}
 
 	events, err := client.FetchEvents(ctx, work.URL,
@@ -267,8 +287,8 @@ func TestWriteBoundaryWeComIsEntryDepthOne(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Discover: %v", err)
 	}
-	if len(cals) != 2 {
-		t.Fatalf("calendars = %d; want 2", len(cals))
+	if len(cals) != 3 {
+		t.Fatalf("calendars = %d; want 3", len(cals))
 	}
 
 	// WeCom only returns hrefs from calendar-query: every event needs its own GET.
@@ -583,6 +603,26 @@ func TestResponsesRedirectLoop(t *testing.T) {
 	}
 	if n := len(rec.all()); n > 6 {
 		t.Fatalf("redirect hops = %d; must be bounded", n)
+	}
+}
+
+func TestNormalizeCalendarColor(t *testing.T) {
+	cases := []struct{ in, want string }{
+		{"#FF2968FF", "#ff2968"}, // iCloud: #RRGGBBAA
+		{"#1badf8", "#1badf8"},
+		{"1BADF8", "#1badf8"},
+		{"#ABC", "#aabbcc"},
+		{"#ABCD", "#aabbcc"}, // #RGBA loses its alpha
+		{"  #34a853  ", "#34a853"},
+		{"", ""},
+		{"red", ""},
+		{"#12345", ""},
+		{"#GGGGGG", ""},
+	}
+	for _, c := range cases {
+		if got := normalizeCalendarColor(c.in); got != c.want {
+			t.Fatalf("normalizeCalendarColor(%q) = %q; want %q", c.in, got, c.want)
+		}
 	}
 }
 

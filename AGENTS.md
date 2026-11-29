@@ -1,0 +1,30 @@
+# OneLook — 开发与交付须知
+
+Windows 托盘日程软件：Go + Wails v2 + Vue 3 + FullCalendar。需求背景见 `PLAN.md`（历史文档，不再更新），当前能力与限制见 `README.md`。
+
+## 交付规则（必读）
+
+- **每次交付都必须重新打包**：`wails build -platform windows/amd64 -ldflags "-H windowsgui"`，产物 `build\bin\OneLook.exe`。
+- 只跑 `go build ./...` / `npm run build` 不算交付：exe 内嵌 `frontend/dist`，前端改动不重新打包用户看不到。
+- 打包前先退出正在运行的 OneLook，否则 `wails build` 会把被占用的 exe 改名成 `OneLook.exe~`。
+- 交付顺序：`npm --prefix frontend test` → `go test ./...` → `wails build` → 启动 `build\bin\OneLook.exe` 自检。
+
+## 硬约束
+
+- 本地 SQLite 是唯一编辑源；iCloud「Sp Sync」只是投影，只写 `onelook-*`。
+- 外部日历（企业微信 / 其它 iCloud）永远只读，不加任何编辑入口。
+- 密码只走 DPAPI（`internal/secret`），不写 DB、日志、导出；日志必须脱敏。
+- 项目是**归档**不是筛选：侧栏点项目展开任务列表，周视图永远全量；已归档项目目前仍会物化/推送（「归档 = 停推」需要另做）。
+- 日历颜色：服务器颜色 + `calendars.color_override`（手动优先）；缺色时前端按 id 取稳定回退色。
+- 腾讯会议跳转只允许 `wemeet://page/inmeeting` 与 `meeting.tencent.com/dm|j`；Go 侧重建并校验 URL 后再交给 `ShellExecuteW`，不要把原文拼进命令行。
+- 拖拽规则：全天 → 时间格固定 30 分钟；时间格 → 全天占一整天。
+
+## 目录速查
+
+- `internal/caldav`：CalDAV 发现 / 只读抓取 / 写边界 / 颜色归一
+- `internal/sync`：同步轮、物化驱动、手机删除回读
+- `internal/store`：SQLite schema（当前 v4）与持久化
+- `internal/shell`：Windows URL 启动（`ShellExecuteW`）
+- `frontend/src/lib`：纯函数模型（项目 / 系列 / 日历 / 会议 / 周视图），node 可测
+- `frontend/src/components`：FullCalendar 包装与各个弹窗
+- `meeting.go`：腾讯会议 URL 校验 + 一键入会 binding

@@ -41,8 +41,9 @@ type OccurrenceView struct {
 	Status     string `json:"status"`
 	SkipReason string `json:"skipReason,omitempty"`
 	// ProjectID is the local project of the series; "" means 未分组 and every
-	// external event. GetOccurrences keeps its signature and field set: the
-	// project filter is applied in the frontend (方案 A).
+	// external event. GetOccurrences keeps its signature and field set: a project
+	// is an archive folder in the UI, never a filter, so the week is always the
+	// whole week.
 	ProjectID string `json:"projectId"`
 	// PhoneDeletedAt is the epoch-ms of a confirmed phone-side deletion (PLAN
 	// 5.4); 0 for every other occurrence. The "已跳过" list shows it so the user
@@ -94,6 +95,17 @@ type SeriesView struct {
 	Timezone        string           `json:"timezone"`
 	IsActive        bool             `json:"isActive"`
 	Preview         []OccurrenceView `json:"preview"`
+}
+
+// SeriesSummary is one task of the sidebar shelf. It carries just enough to
+// render the title and the 循环 tag: the next-3 preview stays in SeriesView, so
+// expanding a project costs one light query instead of one per series.
+type SeriesSummary struct {
+	ID        string `json:"id"`
+	Title     string `json:"title"`
+	ProjectID string `json:"projectId"`
+	RRule     string `json:"rrule"`
+	IsActive  bool   `json:"isActive"`
 }
 
 // ProjectRequest is the create/update payload of a project.
@@ -162,11 +174,14 @@ type CalendarView struct {
 	Source      string `json:"source"`
 	URL         string `json:"url"`
 	DisplayName string `json:"displayName"`
-	Color       string `json:"color"`
-	IsRead      bool   `json:"isRead"`
-	IsWrite     bool   `json:"isWrite"`
-	LastSyncAt  int64  `json:"lastSyncAt"`
-	LastError   string `json:"lastError"`
+	// Color is the swatch the UI paints: the user's override when set, otherwise
+	// the colour the server publishes.
+	Color         string `json:"color"`
+	ColorOverride string `json:"colorOverride"`
+	IsRead        bool   `json:"isRead"`
+	IsWrite       bool   `json:"isWrite"`
+	LastSyncAt    int64  `json:"lastSyncAt"`
+	LastError     string `json:"lastError"`
 }
 
 // Settings is the non-sensitive configuration. Password fields are write-only:
@@ -1169,6 +1184,27 @@ func (a *App) ResetOccurrence(id string) (OccurrenceView, error) {
 	return view, err
 }
 
+// ListSeries returns every series (inactive ones included), so the sidebar can
+// expand a project into the tasks filed under it.
+func (a *App) ListSeries() ([]SeriesSummary, error) {
+	st, err := a.storeReady()
+	if err != nil {
+		return nil, err
+	}
+	rows, err := st.ListSeries(context.Background())
+	if err != nil {
+		return nil, err
+	}
+	out := make([]SeriesSummary, 0, len(rows))
+	for _, s := range rows {
+		out = append(out, SeriesSummary{
+			ID: s.ID, Title: s.Title, ProjectID: s.ProjectID,
+			RRule: s.RRule, IsActive: s.IsActive,
+		})
+	}
+	return out, nil
+}
+
 // GetSeries returns one series definition with its next-3 preview, which is what
 // the "编辑整个系列" dialog loads (PLAN 8.2). Additive to the PLAN 2 table.
 func (a *App) GetSeries(id string) (SeriesView, error) {
@@ -1372,6 +1408,31 @@ func (a *App) LoadCalendars(source string) ([]CalendarView, error) {
 	return calendarViews(cals), nil
 }
 
+// SetCalendarColor stores (or clears) the user's colour for one calendar.
+//
+// iCloud answers its colour in the Apple namespace and some providers answer
+// none at all, so the user can always pick a colour in Settings. The override
+// lives in its own column: a later discovery refreshes the server colour but can
+// never overwrite the choice. "" means "follow the server".
+func (a *App) SetCalendarColor(id, color string) ([]CalendarView, error) {
+	st, err := a.storeReady()
+	if err != nil {
+		return nil, err
+	}
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return nil, fmt.Errorf("onelook: empty calendar id")
+	}
+	color = strings.TrimSpace(color)
+	if color != "" && !projectColorPattern.MatchString(color) {
+		return nil, fmt.Errorf("onelook: 颜色必须是 #RGB 或 #RRGGBB")
+	}
+	if err := st.SetCalendarColor(context.Background(), id, color); err != nil {
+		return nil, err
+	}
+	return a.GetCalendars()
+}
+
 // TestConnection verifies one provider at discovery level; the result is already
 // redacted by the engine (PLAN 8.3).
 func (a *App) TestConnection(source string) (ConnectionResult, error) {
@@ -1405,9 +1466,13 @@ func parseCalendarSource(source string) (caldav.Source, error) {
 func calendarViews(cals []store.Calendar) []CalendarView {
 	out := make([]CalendarView, 0, len(cals))
 	for _, c := range cals {
+		color := c.Color
+		if c.ColorOverride != "" {
+			color = c.ColorOverride
+		}
 		v := CalendarView{
 			ID: c.ID, Source: c.Source, URL: c.URL,
-			DisplayName: c.DisplayName, Color: c.Color,
+			DisplayName: c.DisplayName, Color: color, ColorOverride: c.ColorOverride,
 			IsRead: c.IsRead, IsWrite: c.IsWrite, LastError: c.LastError,
 		}
 		if c.LastSyncAt != nil {

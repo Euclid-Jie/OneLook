@@ -1,8 +1,8 @@
 // AC-13 (+ AC-15 regression): compact layout contract.
 //
 // The layout is CSS + one option factory + one Go literal, so the contract is
-// asserted statically: the design tokens (13px type, 1.35 line height, 4/8/12
-// spacing), the sidebar widths (160/40), the 12px week grid, the 28px all-day
+// asserted statically: the design tokens (13px type, 1.4 line height, 4/8/12
+// spacing), the sidebar widths (188/44), the 12px week grid, the 28px all-day
 // row, the FullCalendar slot options and the 1100x720 / 900x600 window.
 
 import { test } from 'node:test'
@@ -35,10 +35,10 @@ function decl(body, property) {
   return match[1].trim()
 }
 
-test('the design tokens are 13px / 1.35 / 4|8|12 with one radius+shadow scale', () => {
+test('the design tokens are 13px / 1.4 / 4|8|12 with one radius+shadow scale', () => {
   const root = cssRule(src('src', 'styles.css'), ':root')
   assert.equal(decl(root, '--ol-font-size'), '13px')
-  assert.equal(decl(root, '--ol-line-height'), '1.35')
+  assert.equal(decl(root, '--ol-line-height'), '1.4')
   assert.equal(decl(root, '--ol-space-1'), '4px')
   assert.equal(decl(root, '--ol-space-2'), '8px')
   assert.equal(decl(root, '--ol-space-3'), '12px')
@@ -49,8 +49,8 @@ test('the design tokens are 13px / 1.35 / 4|8|12 with one radius+shadow scale', 
   assert.equal(decl(body, 'font-size'), 'var(--ol-font-size)')
 
   // Colors / shape are tokens too, so light and dark stay in one place.
-  for (const token of ['--ol-bg', '--ol-surface', '--ol-text', '--ol-border', '--ol-accent']) {
-    assert.ok(decl(root, token), `missing color token ${token}`)
+  for (const token of ['--ol-paper', '--ol-surface', '--ol-ink', '--ol-rule', '--ol-signal']) {
+    assert.ok(decl(root, token), `missing colour token ${token}`)
   }
   assert.ok(decl(root, '--ol-radius'))
   assert.ok(decl(root, '--ol-radius-sm'))
@@ -66,12 +66,12 @@ test('the design tokens are 13px / 1.35 / 4|8|12 with one radius+shadow scale', 
   assert.ok(css.includes(":root:not([data-theme='light'])"))
 })
 
-test('the toolbar is 44px high and the sidebar folds 160px → 40px', () => {
+test('the toolbar is 48px high and the sidebar folds 188px → 44px', () => {
   const css = src('src', 'styles.css')
   const root = cssRule(css, ':root')
-  assert.equal(decl(root, '--ol-toolbar-height'), '44px')
-  assert.equal(decl(root, '--ol-sidebar-width'), '160px')
-  assert.equal(decl(root, '--ol-sidebar-collapsed'), '40px')
+  assert.equal(decl(root, '--ol-toolbar-height'), '48px')
+  assert.equal(decl(root, '--ol-sidebar-width'), '188px')
+  assert.equal(decl(root, '--ol-sidebar-collapsed'), '44px')
 
   const toolbar = cssRule(css, '.app-toolbar')
   assert.equal(decl(toolbar, 'height'), 'var(--ol-toolbar-height)')
@@ -190,13 +190,15 @@ test('external events stay read-only under the new options', () => {
   assert.equal(event.startEditable, false)
   assert.equal(options.eventAllow({}, { extendedProps: { occurrence: external } }), false)
 
-  // ...and the read-only styling plus the 「只读」 marker survive.
+  // ...and the read-only styling survives: a 3px colour rail, no italic, and
+  // the 「只读」 stamp inside the slip markup.
   const css = src('src', 'styles.css')
   const readonly = cssRule(css, '.week-calendar .ol-event-external')
-  assert.equal(decl(readonly, 'font-style'), 'italic')
   assert.equal(decl(readonly, 'cursor'), 'default')
-  const marker = cssRule(css, '.week-calendar .ol-event-external .fc-event-main::after')
-  assert.equal(decl(marker, 'content'), "'只读'")
+  assert.equal(decl(readonly, 'border-width'), '0 0 0 3px')
+  assert.equal(css.includes('font-style: italic'), false)
+  assert.ok(css.includes('.ol-chip-read'), 'the 只读 stamp needs a rule')
+  assert.match(src('src', 'lib', 'calendarModel.js'), /ol-chip-read">只读/)
 })
 
 test('a local drag still goes to OverrideOccurrence / ResetOccurrence', () => {

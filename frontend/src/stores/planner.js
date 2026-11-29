@@ -1,13 +1,12 @@
 import { defineStore } from 'pinia'
 
 import { invoke } from '../lib/bridge.js'
+import { calendarColorMap } from '../lib/calendarColors.js'
 import {
-  filterOccurrences as filterByProject,
-  filterSkipped as filterSkippedByProject,
-  isKnownProject,
+  archivePatch,
   partitionProjects,
-  projectBuckets as buildProjectBuckets,
-  toggleProjectFilter,
+  projectShelves as buildProjectShelves,
+  seriesByProject as buildSeriesByProject,
 } from '../lib/projectModel.js'
 import { sidebarCalendars as buildSidebarCalendars } from '../lib/sidebarModel.js'
 import { weekRangeMs } from '../lib/weekView.js'
@@ -37,9 +36,9 @@ export const usePlannerStore = defineStore('planner', {
     // needs them); ungrouped is the synthetic 未分组 bucket from ListProjects.
     projects: [],
     ungrouped: { id: '', name: '未分组', color: '', sortOrder: 0, isArchived: false, seriesCount: 0, ungrouped: true },
-    // projectFilter: null = no filter, '' = 未分组, otherwise a project id.
-    // It is display-only: GetOccurrences keeps its signature and payload.
-    projectFilter: null,
+    // series is every task definition (ListSeries): a project row expands into
+    // it, recurring ones carry the 循环 tag.
+    series: [],
     settings: null,
     syncStatus: { state: 'idle', lastSyncAt: 0, lastError: '', pendingChanges: 0 },
     warnings: [],
@@ -58,29 +57,38 @@ export const usePlannerStore = defineStore('planner', {
     sidebarCalendars(state) {
       return buildSidebarCalendars(state.calendars)
     },
-    // projectBuckets are the sidebar project rows (archived hidden unless they
-    // are the active filter) plus the always-present 未分组 row.
-    projectBuckets(state) {
-      return buildProjectBuckets({
-        projects: state.projects,
-        ungrouped: state.ungrouped,
-        selectedId: state.projectFilter,
-      })
+    // calendarColors is { calendarId: swatch } for the week grid, so every
+    // external event wears the colour of the calendar it came from.
+    calendarColors(state) {
+      return calendarColorMap(state.calendars)
     },
-    // occurrences is the RAW backend reply; the week grid renders this
-    // project-filtered view instead. External events are never filtered.
-    visibleOccurrences(state) {
-      return filterByProject(state.occurrences, state.projectFilter)
+    // calendarCounts is the legend count of the sidebar: how many events of the
+    // visible week come from each calendar (local plans included).
+    calendarCounts(state) {
+      const counts = { local: 0 }
+      for (const occ of state.occurrences) {
+        if (!occ) continue
+        if (occ.source === 'local') {
+          counts.local += 1
+          continue
+        }
+        if (!occ.calendarId) continue
+        counts[occ.calendarId] = (counts[occ.calendarId] || 0) + 1
+      }
+      return counts
     },
-    // visibleSkipped follows the same selection (已跳过 list).
-    visibleSkipped(state) {
-      return filterSkippedByProject(state.skipped, state.projectFilter)
+    // projectShelves are the sidebar rows: the open shelf (未分组 last) and the
+    // archived shelf. They are navigation, never a filter.
+    projectShelves(state) {
+      return buildProjectShelves({ projects: state.projects, ungrouped: state.ungrouped })
+    },
+    // seriesByProject groups the task list by project ("" = 未分组), sorted by
+    // title, with the recurring flag the sidebar renders.
+    seriesByProject(state) {
+      return buildSeriesByProject(state.series)
     },
     skippedCount(state) {
       return state.skipped.length
-    },
-    visibleSkippedCount() {
-      return this.visibleSkipped.length
     },
     ungroupedCount(state) {
       return state.ungrouped ? state.ungrouped.seriesCount : 0
@@ -130,7 +138,7 @@ export const usePlannerStore = defineStore('planner', {
         this.calendars = []
       }
     },
-    // loadProjects fills the sidebar groups. It is additive and best effort: a
+    // loadProjects fills the sidebar shelves. It is additive and best effort: a
     // build without the binding (or a malformed reply) degrades to "only 未分组"
     // instead of breaking the week view.
     async loadProjects() {
@@ -139,27 +147,41 @@ export const usePlannerStore = defineStore('planner', {
         const { projects, ungrouped } = partitionProjects(reply)
         this.projects = projects
         this.ungrouped = ungrouped
-        // A filter pointing at a project that disappeared (deleted elsewhere)
-        // is dropped, never left dangling.
-        if (this.projectFilter !== null && this.projectFilter !== '') {
-          const stillThere = projects.some((p) => p.id === this.projectFilter)
-          if (!stillThere) this.projectFilter = null
-        }
       } catch {
         this.projects = []
       }
     },
-    // setProjectFilter is the sidebar click: same id again → cancel, and an
-    // unknown/blank id is ignored instead of filtering the week down to nothing.
-    setProjectFilter(id) {
-      if (!isKnownProject(id, this.projects)) {
-        this.projectFilter = null
-        return
+    // loadSeries fills the expandable task lists of the shelf. Best effort: an
+    // older backend without the binding simply shows no tasks.
+    async loadSeries() {
+      try {
+        const list = await invoke('ListSeries')
+        this.series = Array.isArray(list) ? list : []
+      } catch {
+        this.series = []
       }
-      this.projectFilter = toggleProjectFilter(this.projectFilter, id)
     },
-    clearProjectFilter() {
-      this.projectFilter = null
+    // setCalendarColor writes the user's colour override and refreshes every
+    // swatch (sidebar + week grid) from the returned calendar list.
+    async setCalendarColor(id, color) {
+      this.error = ''
+      try {
+        this.calendars = await invoke('SetCalendarColor', id, color)
+      } catch (err) {
+        this.error = err.message || String(err)
+        throw err
+      }
+    },
+    // joinMeeting hands a validated wemeet:// (or invite) URL to the OS.
+    async joinMeeting(url) {
+      return invoke('OpenMeetingURL', url)
+    },
+    // setProjectArchived is the one-click "归档"/"恢复" of a shelf row. The
+    // week is refreshed too, because a plan keeps showing whether its project
+    // is filed open or archived.
+    async setProjectArchived(project, isArchived) {
+      if (!project || !project.id) return null
+      return this.runEdit('UpdateProject', [project.id, archivePatch(project, isArchived)])
     },
     async discoverCalendars(source) {
       this.error = ''
@@ -208,6 +230,7 @@ export const usePlannerStore = defineStore('planner', {
         this.loadSkipped(),
         this.loadCalendars(),
         this.loadProjects(),
+        this.loadSeries(),
         this.loadSyncStatus(),
         this.loadSettings(),
       ])
@@ -216,7 +239,13 @@ export const usePlannerStore = defineStore('planner', {
     // the settings calls it so a fresh tick appears immediately, without
     // waiting for the next sync round.
     async loadSidebar() {
-      await Promise.all([this.loadCalendars(), this.loadProjects(), this.loadWeek(), this.loadSkipped()])
+      await Promise.all([
+        this.loadCalendars(),
+        this.loadProjects(),
+        this.loadSeries(),
+        this.loadWeek(),
+        this.loadSkipped(),
+      ])
     },
 
     // ------------------------------------------------------------ project CRUD
@@ -309,6 +338,7 @@ export const usePlannerStore = defineStore('planner', {
           this.loadWeek(),
           this.loadSkipped(),
           this.loadProjects(),
+          this.loadSeries(),
           this.loadSyncStatus(),
         ])
         return result
