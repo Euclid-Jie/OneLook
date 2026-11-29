@@ -9,7 +9,7 @@ import (
 	"onelook/internal/lifecycle"
 )
 
-// TestStartupRegistrySaveSettings is the App half of AC-3: the settings switch
+// TestStartupRegistrySaveSettings is the App half of the autostart rule: the settings switch
 // drives the (fake) registry, a failure keeps the saved value and flags the
 // switch as pending, and the startup reconciliation rewrites a moved exe path.
 // The real registry is never touched: the fake is injected explicitly.

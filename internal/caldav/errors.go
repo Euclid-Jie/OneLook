@@ -2,13 +2,14 @@
 // external calendars and a strictly separated write surface for iCloud's
 // "Sp Sync" calendar.
 //
-// Hard boundaries (PLAN 1 / 6.1 / 9.3):
+// Hard boundaries:
 //   - ReadClient can only issue PROPFIND / REPORT / GET. It has no write API and
 //     refuses any other method at runtime.
 //   - WriteClient only ever touches the single configured iCloud write calendar
 //     and only resources whose UID starts with "onelook-".
-//   - Phase 1 never reads Sp Sync back: the only extra request the write client
-//     may make is a single-resource etag probe (PROPFIND Depth:0) after a 412.
+//   - the write client never reads Sp Sync as a display source: the only extra
+//     request it may make is a single-resource etag probe (PROPFIND Depth:0)
+//     after a 412 or a missing resource.
 package caldav
 
 import (

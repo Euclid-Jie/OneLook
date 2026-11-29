@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// TestStartupRegistry is AC-3: the autostart feature is exercised through a fake
+// TestStartupRegistry: the autostart feature is exercised through a fake
 // registry only, so the real HKCU\...\Run key is never touched. It pins the
 // quoted path, the value name, the idempotent disable, the exe-move rewrite and
 // the failure/retry contract.

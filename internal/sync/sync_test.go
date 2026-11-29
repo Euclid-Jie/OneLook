@@ -49,7 +49,7 @@ func seedSeries(t *testing.T, st *store.Store) store.Series {
 // and asserts that only the first one plans writes.
 //
 // Scope note: the network half (actual PUT/DELETE against Sp Sync) belongs to
-// increment 4, so the AC-5 "three syncs produce no duplicates / no extra PUTs"
+// increment 4, so the "three syncs produce no duplicates / no extra PUTs"
 // property is proven here at the planner + bookkeeping level, not against a live
 // CalDAV server.
 func TestThreeSyncsIdempotentPlanner(t *testing.T) {

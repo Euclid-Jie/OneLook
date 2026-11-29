@@ -34,7 +34,7 @@ type Occurrence struct {
 	LastSeenAt      *int64
 	SkipReason      string
 	// PhoneDeletedAt is set when the phone deleted the remote event and the
-	// read-back confirmed it (PLAN 5.4). NULL for every other row.
+	// read-back confirmed it. NULL for every other row.
 	PhoneDeletedAt *int64
 }
 
@@ -83,7 +83,7 @@ func scanOccurrence(row interface{ Scan(...any) error }) (Occurrence, error) {
 	return o, nil
 }
 
-// OccurrenceUID builds the stable iCloud UID of one slot (PLAN 3).
+// OccurrenceUID builds the stable iCloud UID of one slot.
 // The slot date is used verbatim, so a moved occurrence keeps its UID.
 func OccurrenceUID(seriesID, slotDate string) string {
 	return "onelook-" + seriesID + "-" + strings.ReplaceAll(slotDate, "-", "") + "@local"
@@ -218,7 +218,7 @@ func (s *Store) ListDirtyOccurrences(ctx context.Context) ([]Occurrence, error) 
 
 // ListSkippedOccurrences returns the 'skipped' rows whose effective start falls
 // inside [startMS, endMS). It backs the "已跳过" list of the week view, which is
-// additive: ListOccurrencesInRange keeps hiding skipped rows (PLAN 4.4).
+// additive: ListOccurrencesInRange keeps hiding skipped rows.
 func (s *Store) ListSkippedOccurrences(ctx context.Context, startMS, endMS int64) ([]Occurrence, error) {
 	return listOccurrencesQ(s.db,
 		`WHERE status = ? AND start_ms IS NOT NULL AND start_ms >= ? AND start_ms < ?
@@ -226,8 +226,8 @@ func (s *Store) ListSkippedOccurrences(ctx context.Context, startMS, endMS int64
 		StatusSkipped, startMS, endMS)
 }
 
-// ListReadbackCandidates returns the onelook-* rows the Phase 2 read-back may
-// judge (PLAN 5.4 rule 1): written once, currently clean, still expected to
+// ListReadbackCandidates returns the onelook-* rows the read-back may
+// judge: written once, currently clean, still expected to
 // exist remotely, and not already owed a delete.
 func (s *Store) ListReadbackCandidates(ctx context.Context) ([]Occurrence, error) {
 	return listOccurrencesQ(s.db, `WHERE dirty = 0 AND synced_at IS NOT NULL
@@ -238,7 +238,7 @@ func (s *Store) ListReadbackCandidates(ctx context.Context) ([]Occurrence, error
 }
 
 // MarkPhoneDeletedTx records a phone-side deletion: the row is skipped with the
-// 'phone_deleted' reason and stops owing a remote write (PLAN 5.4 rule 4).
+// 'phone_deleted' reason and stops owing a remote write.
 func MarkPhoneDeletedTx(tx *sql.Tx, id string, now int64) error {
 	res, err := tx.Exec(`UPDATE occurrences SET
 			status = ?, skip_reason = ?, phone_deleted_at = ?, dirty = 0

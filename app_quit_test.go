@@ -162,7 +162,7 @@ func TestQuitShutdownChain(t *testing.T) {
 	}
 }
 
-// TestShutdownOrder pins PLAN 2's order: the scheduler is stopped before the
+// TestShutdownOrder pins the shutdown order: the scheduler is stopped before the
 // database closes, and the export runs while the database is still open.
 func TestShutdownOrder(t *testing.T) {
 	dataDir := t.TempDir()

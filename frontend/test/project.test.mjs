@@ -1,4 +1,4 @@
-// AC-P4 / AC-P5: 「项目」 as an ARCHIVE, not a filter.
+// 「项目」 as an ARCHIVE, not a filter.
 //
 // A project files series away (a cabinet), it never narrows the week. These
 // tests pin that on purpose:

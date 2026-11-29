@@ -9,7 +9,7 @@ import (
 	"onelook/internal/lifecycle"
 )
 
-// defaultSyncInterval is the PLAN 7 cadence when the setting is absent.
+// defaultSyncInterval is the default cadence when the setting is absent.
 const defaultSyncInterval = 5 * time.Minute
 
 // syncIntervalFromSettings turns the non-sensitive settings map into a period.

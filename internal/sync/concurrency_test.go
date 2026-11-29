@@ -11,7 +11,7 @@ import (
 	"onelook/internal/store"
 )
 
-// ---------------------------------------------------------------- AC-10
+// ---------------------------------------------------------------- sync gate
 
 // TestSyncSerialized proves the round gate: a second concurrent SyncOnce is a
 // deterministic skip (no network, no database work), a local edit waits for the
@@ -84,7 +84,7 @@ func TestSyncSerialized(t *testing.T) {
 	}
 }
 
-// TestSyncFailureDoesNotBlockLocalEdit is AC-10's second half: a 500 on the
+// TestSyncFailureDoesNotBlockLocalEdit is the second half: a 500 on the
 // write path fails the round, but the local store stays editable and the next
 // round pushes everything that accumulated (a queued DELETE included).
 func TestSyncFailureDoesNotBlockLocalEdit(t *testing.T) {

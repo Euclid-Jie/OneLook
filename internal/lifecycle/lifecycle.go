@@ -1,6 +1,6 @@
 // Package lifecycle holds the tray/window behaviours that must be testable
 // without starting a GUI: single-instance identity, close-to-tray and the
-// shutdown policy for still-dirty local changes (PLAN 2 / 12).
+// shutdown policy for still-dirty local changes.
 package lifecycle
 
 import "fmt"
@@ -18,7 +18,7 @@ const TrayTooltip = AppName + " — 本地计划 / 只读日历"
 // CloseAction describes what the window close button does.
 type CloseAction string
 
-// Close to tray, never quit (PLAN 2 托盘行为).
+// Close to tray, never quit.
 const (
 	HideToTray CloseAction = "hide-to-tray"
 	QuitApp    CloseAction = "quit"
@@ -30,7 +30,7 @@ func CloseActionFor() CloseAction { return HideToTray }
 // TrayState is the tray icon state.
 type TrayState string
 
-// Tray icon states (PLAN 8.4).
+// Tray icon states.
 const (
 	TrayIdle    TrayState = "idle"
 	TraySyncing TrayState = "syncing"
@@ -58,8 +58,7 @@ type ShutdownInput struct {
 type ShutdownOutcome struct {
 	// LogLine is written on shutdown (never contains credentials).
 	LogLine string
-	// SyncOnNextStart asks the next launch to sync before refreshing the UI
-	// (PLAN 12 "退出时脏数据").
+	// SyncOnNextStart asks the next launch to sync before refreshing the UI.
 	SyncOnNextStart bool
 }
 

@@ -6,6 +6,14 @@ key.txt
 build/bin/
 node_modules/
 frontend/node_modules/
+*.exe~
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
 
 # Frontend bundle: every built file stays out of git, but the directory itself
 # (and its .gitkeep) must exist because main.go embeds it with //go:embed.

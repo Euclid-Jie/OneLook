@@ -70,7 +70,7 @@ type PutOutcome struct {
 // Engine coordinates materialization and remote intents.
 type Engine struct {
 	Store *store.Store
-	// WriteCalendarURL is the single iCloud write calendar (PLAN 5.1).
+	// WriteCalendarURL is the single iCloud write calendar.
 	WriteCalendarURL string
 	// WriteCalendarID is the calendars.id of the write calendar; it keys the
 	// sync_state row of the write path.
@@ -96,17 +96,17 @@ type Engine struct {
 
 	// DisableFingerprintShortCircuit is a test-only switch: it forces every
 	// planned PUT through even when the content fingerprint is unchanged, which
-	// is how the AC-5 idempotency assertion is proven to be load-bearing.
+	// is how the idempotency assertion is proven to be load-bearing.
 	// Production code never sets it.
 	DisableFingerprintShortCircuit bool
 
-	// gate serialises the sync round with local UI writes (PLAN 7 并发安全);
+	// gate serialises the sync round with local UI writes;
 	// rounds makes a concurrent SyncOnce a deterministic skip instead of a queue.
 	gate   sync.Mutex
 	rounds sync.Mutex
 
 	// missing counts the consecutive complete enumerations that did not list an
-	// onelook-* resource (PLAN 5.4 rule 3). It is in-memory on purpose: a restart
+	// onelook-* resource. It is in-memory on purpose: a restart
 	// starts the observation over instead of inheriting a stale suspicion.
 	missingMu sync.Mutex
 	missing   map[string]int
@@ -133,7 +133,7 @@ func (e *Engine) now() time.Time {
 	return time.Now()
 }
 
-// Prepare performs every local step of PLAN 7 steps 1-2 and returns the intents
+// Prepare performs every local step of a round (steps 1-2) and returns the intents
 // that step 3-4 would execute. It is safe to call repeatedly: unchanged rows
 // produce no intent.
 func (e *Engine) Prepare(ctx context.Context) (Report, error) {
@@ -240,7 +240,7 @@ func (e *Engine) Prepare(ctx context.Context) (Report, error) {
 }
 
 // planPut renders one occurrence and reports whether it already matches what was
-// pushed last time. allowShortCircuit is false only in the AC-5 negative test.
+// pushed last time. allowShortCircuit is false only in the negative idempotency test.
 func planPut(series store.Series, o store.Occurrence, now time.Time, allowShortCircuit bool) (Intent, bool, error) {
 	loc, err := recurrence.LocFor(series.Timezone)
 	if err != nil {
@@ -260,7 +260,7 @@ func planPut(series store.Series, o store.Occurrence, now time.Time, allowShortC
 		return Intent{}, true, nil
 	}
 	if o.Fingerprint != "" {
-		// Real change: bump SEQUENCE once (PLAN 3 "sequence 每次 PUT 递增").
+		// Real change: bump SEQUENCE once.
 		sequence = o.Sequence + 1
 		body, err = buildBody(series, o, sequence, now, loc)
 		if err != nil {
@@ -309,7 +309,7 @@ func (e *Engine) markClean(ctx context.Context, occurrenceID string) error {
 // ApplyPutSuccess records a successful PUT (step 3 bookkeeping): href, etag,
 // sequence, fingerprint, synced_at and dirty=0. A written row is by definition
 // not phone-deleted any more, and the read-back must stop treating its UID as
-// missing (PLAN 5.4 recovery path).
+// missing.
 func (e *Engine) ApplyPutSuccess(ctx context.Context, occurrenceID string, out PutOutcome) error {
 	var uid string
 	err := e.Store.WithTx(ctx, func(tx *sql.Tx) error {
@@ -351,7 +351,7 @@ func (e *Engine) ApplyDeleteSuccess(ctx context.Context, uid, occurrenceID strin
 	})
 }
 
-// RecordError stores the last error of a calendar (PLAN 7 step 6). The message
+// RecordError stores the last error of a calendar. The message
 // must already be redacted by the caller.
 func (e *Engine) RecordError(ctx context.Context, calendarID string, err error) error {
 	msg := ""

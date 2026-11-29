@@ -1,4 +1,4 @@
-// FullCalendar option factory (PLAN 8.1 / 11.6).
+// FullCalendar option factory.
 //
 // The options live in a plain function so the contract can be asserted in node
 // without a DOM: plugins, editable rules, the drop → binding mapping and the
@@ -83,6 +83,12 @@ export function buildCalendarOptions({
     slotDuration: '00:30:00',
     slotMinTime: '00:00:00',
     slotMaxTime: '24:00:00',
+    // Partial overlaps get their own lane instead of being drawn on top of the
+    // longer event: FullCalendar's timeGrid default (true) doubles the width of a
+    // nested event and lays it over its container, which reads as "叠在一起".
+    // false keeps every event readable side by side; the .ol-chip container
+    // queries already drop the clock and the 只读 stamp in a narrow lane.
+    slotEventOverlap: false,
     scrollTime: scrollTime || scrollTimeFor(occurrences),
     slotLabelFormat: { hour: '2-digit', minute: '2-digit', hour12: false },
     eventTimeFormat: { hour: '2-digit', minute: '2-digit', hour12: false },
@@ -110,7 +116,7 @@ export function buildCalendarOptions({
     events: (occurrences || []).map((occurrence) =>
       toCalendarEvent(occurrence, { color: colorOf(occurrence) }),
     ),
-    // External events must never enter a drag interaction (PLAN 6.3).
+    // External events must never enter a drag interaction.
     eventAllow: (_dropInfo, draggedEvent) => !isExternalOccurrence(draggedEvent?.extendedProps?.occurrence),
     eventClick: (info) => {
       const occurrence = info?.event?.extendedProps?.occurrence

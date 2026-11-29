@@ -22,8 +22,7 @@ type Result struct {
 
 // Materialize recomputes the window of one series inside a single transaction:
 // window rows are upserted, rows that the rule no longer generates are queued
-// for remote deletion and removed, rows outside the window are never touched
-// (PLAN 4.2 / architect boundary rules).
+// for remote deletion and removed, rows outside the window are never touched.
 func Materialize(ctx context.Context, st *store.Store, seriesID string, now time.Time) (Result, error) {
 	var res Result
 	err := st.WithTx(ctx, func(tx *sql.Tx) error {
@@ -145,7 +144,7 @@ func applySlot(tx *sql.Tx, series store.Series, o *store.Occurrence, slot Slot) 
 	}
 	switch o.Status {
 	case store.StatusSkipped, store.StatusDeleted:
-		// Skipped rows are never rebuilt (PLAN 4.4); deleted rows already owe a
+		// Skipped rows are never rebuilt; deleted rows already owe a
 		// remote DELETE.
 		if changed {
 			return true, store.UpdateOccurrenceTx(tx, *o)
@@ -202,7 +201,7 @@ func queueRemoteDeleteTx(tx *sql.Tx, o store.Occurrence) error {
 }
 
 // QueueSeriesDeletesTx queues a remote DELETE for every known occurrence of a
-// series (window and history) before the rows disappear (PLAN 4.6).
+// series (window and history) before the rows disappear.
 func QueueSeriesDeletesTx(tx *sql.Tx, seriesID string) error {
 	occs, err := store.ListOccurrencesBySeriesQ(tx, seriesID)
 	if err != nil {

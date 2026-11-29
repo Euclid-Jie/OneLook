@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// TestSelectedExternalCalendarsQueryPlan is the AC-8 index assertion: the week
+// TestSelectedExternalCalendarsQueryPlan is the index assertion: the week
 // view's external query must reach external_events through
 // ix_external_events_calendar_start, never through a full table scan.
 func TestSelectedExternalCalendarsQueryPlan(t *testing.T) {

@@ -8,8 +8,8 @@ import (
 	"testing"
 )
 
-// TestResourceETagsBoundary pins the Phase 2 read-back capability of the WRITE
-// client (PLAN 5.4): one PROPFIND Depth:1 that asks for href + getetag only, no
+// TestResourceETagsBoundary pins the read-back capability of the WRITE
+// client: one PROPFIND Depth:1 that asks for href + getetag only, no
 // calendar-data, no REPORT, no GET, and no display data.
 func TestResourceETagsBoundary(t *testing.T) {
 	ctx := context.Background()

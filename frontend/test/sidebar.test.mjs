@@ -1,4 +1,4 @@
-// AC-11: the sidebar only lists the calendars that feed the week grid.
+// The sidebar only lists the calendars that feed the week grid.
 //
 // Backend rule: GetOccurrences reads `is_read=1 AND is_write=0`. The sidebar has
 // to mirror it — 本地计划 plus the ticked read calendars, never the write

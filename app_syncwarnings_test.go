@@ -44,7 +44,7 @@ func newSyncTestApp(t *testing.T, srv *httptest.Server) *App {
 	return app
 }
 
-// TestSyncWarnings is AC-S4 at the app level: the warning is exposed on
+// TestSyncWarnings covers the app level: the warning is exposed on
 // SyncStatus, the round is not an error and lastError stays empty.
 func TestSyncWarnings(t *testing.T) {
 	ctx := context.Background()

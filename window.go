@@ -6,7 +6,7 @@ import (
 	wailsruntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
-// Event names pushed to the frontend (PLAN 2 event bus).
+// Event names pushed to the frontend.
 const (
 	eventSyncStatus       = "sync:status"
 	eventSyncError        = "sync:error"
@@ -23,7 +23,7 @@ func showWindow(ctx context.Context) {
 	wailsruntime.WindowUnminimise(ctx)
 }
 
-// hideWindow hides the window to the tray (close button behaviour, PLAN 2).
+// hideWindow hides the window to the tray.
 func hideWindow(ctx context.Context) {
 	if ctx == nil {
 		return
@@ -31,7 +31,7 @@ func hideWindow(ctx context.Context) {
 	wailsruntime.WindowHide(ctx)
 }
 
-// quitApp exits through Wails so OnShutdown runs (PLAN 2 tray "退出").
+// quitApp exits through Wails so OnShutdown runs.
 func quitApp(ctx context.Context) {
 	if ctx == nil {
 		return
@@ -49,7 +49,7 @@ var (
 	quitAppFn = quitApp
 )
 
-// EmitStatus pushes an event to the frontend (PLAN 2 event bus).
+// EmitStatus pushes an event to the frontend.
 func (a *App) EmitStatus(event string, payload any) {
 	a.mu.Lock()
 	ctx := a.ctx

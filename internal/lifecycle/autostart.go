@@ -8,7 +8,7 @@ import (
 	"sync"
 )
 
-// RunKeyPath is the HKCU key the Windows "Run" entries live in (PLAN 8.3).
+// RunKeyPath is the HKCU key the Windows "Run" entries live in.
 // Per-user (HKCU) is enough: OneLook never needs administrator rights.
 const RunKeyPath = `Software\Microsoft\Windows\CurrentVersion\Run`
 

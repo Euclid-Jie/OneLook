@@ -66,7 +66,7 @@ func TestSchemaVersionAndTables(t *testing.T) {
 		t.Fatalf("tables = %v; want %v", names, want)
 	}
 
-	// Every table required by PLAN 3 (plus the v3 projects table) must carry its
+	// Every table of the schema (plus the v3 projects table) must carry its
 	// documented columns.
 	expected := map[string][]string{
 		"settings":        {"key", "value"},
@@ -90,7 +90,7 @@ func TestSchemaVersionAndTables(t *testing.T) {
 		}
 	}
 
-	// Schema version 2 (Phase 2): the two migration columns exist.
+	// Schema version 2: the two migration columns exist.
 	if !columnsOf(t, s, "occurrences")["phone_deleted_at"] {
 		t.Error("occurrences.phone_deleted_at is missing after migration 2")
 	}

@@ -5,10 +5,10 @@ import (
 	"testing"
 )
 
-// TestAppBindingSurface pins the Wails binding surface to the PLAN 2 table.
+// TestAppBindingSurface pins the Wails binding surface.
 //
 // Wails can bind at most one non-error return value, so UpdateSeries returns the
-// UpdateSeriesResult struct that carries both the series view and the PLAN 2
+// UpdateSeriesResult struct that carries both the series view and the
 // `warnings []string`; every other row matches the table literally.
 func TestAppBindingSurface(t *testing.T) {
 	occurrences := reflect.TypeOf([]OccurrenceView{})
@@ -75,24 +75,20 @@ func TestAppBindingSurface(t *testing.T) {
 			params:  []reflect.Type{reflect.TypeOf("")},
 			returns: []reflect.Type{reflect.TypeOf(ConnectionResult{}), errType},
 		},
-		// Added in this batch: PLAN 8.1 "拖回默认位置恢复 active".
+		// "拖回默认位置恢复 active".
 		"ResetOccurrence": {
 			params:  []reflect.Type{reflect.TypeOf("")},
 			returns: []reflect.Type{reflect.TypeOf(OccurrenceView{}), errType},
 		},
-		// Added in this batch: "编辑整个系列" needs the stored definition.
+		// "编辑整个系列" needs the stored definition.
 		"GetSeries": {
 			params:  []reflect.Type{reflect.TypeOf("")},
 			returns: []reflect.Type{reflect.TypeOf(SeriesView{}), errType},
 		},
-		// Batch 1 (Phase 2 backend): the "已跳过" list and the SP rule import.
+		// The "已跳过" list.
 		"GetSkippedOccurrences": {
 			params:  []reflect.Type{reflect.TypeOf(int64(0)), reflect.TypeOf(int64(0))},
 			returns: []reflect.Type{occurrences, errType},
-		},
-		"ImportSPRules": {
-			params:  nil,
-			returns: []reflect.Type{reflect.TypeOf(ImportResult{}), errType},
 		},
 	}
 
@@ -146,7 +142,7 @@ func TestAppBindingSurface(t *testing.T) {
 		}
 	}
 
-	// The PLAN 2 row for UpdateSeries must stay complete: series view + warnings.
+	// The UpdateSeries row must stay complete: series view + warnings.
 	result := reflect.TypeOf(UpdateSeriesResult{})
 	for name, wantType := range map[string]reflect.Type{
 		"Series":   reflect.TypeOf(SeriesView{}),
@@ -164,7 +160,7 @@ func TestAppBindingSurface(t *testing.T) {
 }
 
 // TestOccurrenceViewCarriesSeriesDefault pins the fields the drag-back detection
-// relies on (PLAN 4.3 / 8.1).
+// relies on.
 func TestOccurrenceViewCarriesSeriesDefault(t *testing.T) {
 	view := reflect.TypeOf(OccurrenceView{})
 	for _, field := range []string{"DefaultStartMS", "DefaultEndMS", "StartMS", "EndMS", "SlotDate", "Status", "ReadOnly"} {

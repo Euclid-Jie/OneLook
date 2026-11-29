@@ -1,5 +1,5 @@
-// AC-11 (part 2): the six recurrence presets → RRULE, the next-3 preview and
-// the "rule change destroys adjustments" confirmation gate (PLAN 4.5 / 8.2).
+// The six recurrence presets → RRULE, the next-3 preview and
+// the "rule change destroys adjustments" confirmation gate.
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -17,7 +17,7 @@ import {
   validateDraft,
 } from '../src/lib/seriesModel.js'
 
-// Table-driven mapping: one row per PLAN 8.2 preset.
+// Table-driven mapping: one row per preset.
 const PRESET_CASES = [
   {
     preset: 'daily',
@@ -57,7 +57,7 @@ const PRESET_CASES = [
   },
 ]
 
-test('the dialog offers exactly the six PLAN presets', () => {
+test('the dialog offers exactly the six presets', () => {
   assert.equal(PRESETS.length, 6)
   assert.deepEqual(
     PRESETS.map((p) => p.id),

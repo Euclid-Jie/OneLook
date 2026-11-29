@@ -1,7 +1,7 @@
 // Package store owns the OneLook SQLite schema, its versioned migrations and
 // all persistence for series / occurrences / external cache.
 //
-// Schema version 1 mirrors PLAN.md section 3. Everything the app considers
+// Schema version 1 is the base schema. Everything the app considers
 // authoritative lives here; the iCloud calendar is only a projection of it.
 package store
 
@@ -17,8 +17,8 @@ type migration struct {
 	stmts   []string
 }
 
-// migrations must stay append-only. Phase 2 appended version 2 (phone_deleted_at
-// + sync_token) instead of editing version 1.
+// migrations must stay append-only. Version 2 appended phone_deleted_at and
+// sync_token instead of editing version 1.
 var migrations = []migration{
 	{
 		version: 1,
@@ -153,7 +153,7 @@ var migrations = []migration{
 		},
 	},
 	{
-		// Phase 2 (PLAN 5.4). Both columns land in the SAME transaction as the
+		// Read-back support. Both columns land in the SAME transaction as the
 		// version bump: a failure leaves version 1 and no column behind.
 		version: 2,
 		stmts: []string{
@@ -161,7 +161,7 @@ var migrations = []migration{
 			// 'phone_deleted'). Existing rows stay NULL (never phone-deleted).
 			`ALTER TABLE occurrences ADD COLUMN phone_deleted_at INTEGER`,
 			// Reserved for sync-collection; this build keeps it NULL (full
-			// enumeration every round, PLAN 5.4).
+			// enumeration every round).
 			`ALTER TABLE sync_state ADD COLUMN sync_token TEXT`,
 		},
 	},
@@ -213,8 +213,7 @@ var migrations = []migration{
 	},
 }
 
-// schemaTables lists every table the current schema version must provide
-// (PLAN 3 + schema v3 projects).
+// schemaTables lists every table the current schema version must provide.
 var schemaTables = []string{
 	"settings",
 	"calendars",
@@ -234,7 +233,7 @@ var occurrenceStatuses = []string{
 	StatusDeleted,
 }
 
-// Occurrence status values (PLAN 3 "关键字段说明").
+// Occurrence status values.
 const (
 	StatusActive     = "active"
 	StatusOverridden = "overridden"
@@ -246,6 +245,6 @@ const (
 const (
 	// SkipReasonUser is a skip the user asked for in the week view.
 	SkipReasonUser = "user"
-	// SkipReasonPhoneDeleted is a skip OneLook detected on the phone (PLAN 5.4).
+	// SkipReasonPhoneDeleted is a skip OneLook detected on the phone.
 	SkipReasonPhoneDeleted = "phone_deleted"
 )

@@ -32,7 +32,7 @@ func shanghai(t *testing.T) *time.Location {
 	return loc
 }
 
-// TestSelectedExternalCalendars is AC-8 at the binding level: one cache holds an
+// TestSelectedExternalCalendars covers the binding level: one cache holds an
 // unselected calendar, a selected read-only calendar and the write calendar;
 // GetOccurrences shows only the selected one, toggling the selection takes
 // effect without any sync, and local occurrences are always there.
@@ -139,7 +139,7 @@ func TestSelectedExternalCalendars(t *testing.T) {
 	}
 }
 
-// TestSkippedList is AC-1: a skipped occurrence stays hidden from the week view
+// TestSkippedList: a skipped occurrence stays hidden from the week view
 // but shows up in the dedicated list with its reason and phone-deletion stamp,
 // and restoring clears the phone bookkeeping and the stale remote link.
 func TestSkippedList(t *testing.T) {
@@ -250,7 +250,7 @@ func TestSkippedList(t *testing.T) {
 	}
 }
 
-// TestBindingInputMatrix is AC-9's input half: nil stores, empty collections and
+// TestBindingInputMatrix is the input half: nil stores, empty collections and
 // illegal ranges must be answered deterministically instead of panicking.
 func TestBindingInputMatrix(t *testing.T) {
 	empty := &App{}
@@ -284,10 +284,5 @@ func TestBindingInputMatrix(t *testing.T) {
 	}
 	if views == nil || len(views) != 0 {
 		t.Fatalf("empty legal range = %+v; want an empty non-nil slice", views)
-	}
-
-	// A nil store must fail the import instead of touching anything.
-	if _, err := empty.ImportSPRules(); err == nil {
-		t.Fatal("ImportSPRules without a store must fail")
 	}
 }

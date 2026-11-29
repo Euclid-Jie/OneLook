@@ -20,7 +20,7 @@ var ErrNotFound = errors.New("store: not found")
 // Store is the single SQLite handle used by the UI and the sync worker.
 //
 // Reads may run concurrently; every write goes through WithTx which serialises
-// writers with writeMu (PLAN 7 "并发安全").
+// writers with writeMu.
 type Store struct {
 	db      *sql.DB
 	path    string

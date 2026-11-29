@@ -1,4 +1,4 @@
-// AC-11 (part 3): the wiring of the UI to the bindings.
+// The wiring of the UI to the bindings.
 //
 // The behaviour lives in the pure modules and is covered there; this file pins
 // the glue that a `.vue` file cannot be unit-tested for without a browser:
@@ -18,9 +18,8 @@ test('the store calls every planned binding by name', () => {
   const store = src('src', 'stores', 'planner.js')
   for (const binding of [
     'GetOccurrences',
-    // Batch 2 (UI): the "已跳过" list and the SP rule import.
+    // The "已跳过" list.
     'GetSkippedOccurrences',
-    'ImportSPRules',
     'CreateSeries',
     'UpdateSeries',
     'DeleteSeries',
@@ -62,7 +61,7 @@ test('App.vue dispatches the five-item menu to the right actions', () => {
   assert.match(app, /@create-at="onCreateAt"/)
   // External events open the read-only detail.
   assert.match(app, /@open-detail="detail = \$event"/)
-  // Batch 2: the "已跳过" panel is wired to the store, not to the week view.
+  // The "已跳过" panel is wired to the store, not to the week view.
   // Scope extension (v3 projects): a project is an archive, so the list is the
   // full week list and never a filtered view.
   assert.match(app, /:items="store\.skipped"/)

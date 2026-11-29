@@ -14,9 +14,9 @@ import (
 	syncengine "onelook/internal/sync"
 )
 
-// TestProviderCredentialsComeFromTheVault pins the credential rule of PLAN 2/12:
+// TestProviderCredentialsComeFromTheVault pins the credential rule:
 // usernames come from the settings table, passwords only from secret.Store (never
-// from key.txt, never from SQLite), and errors are redacted before leaving.
+// from SQLite), and errors are redacted before leaving.
 func TestProviderCredentialsComeFromTheVault(t *testing.T) {
 	const password = "onlk-APP-PASSWORD-42"
 	ctx := context.Background()

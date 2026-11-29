@@ -1,6 +1,6 @@
-// OneLook — local-first weekly planner with a system tray, mirroring PLAN.md.
+// OneLook — local-first weekly planner with a system tray.
 //
-// Phase 1 MVP: local plans are written to the single iCloud "Sp Sync" calendar,
+// Local plans are written to the single iCloud "Sp Sync" calendar,
 // WeCom and other iCloud calendars are read-only, and the window lives in the
 // tray.
 package main
@@ -27,7 +27,7 @@ func main() {
 	tray := newTray(app)
 	app.tray = tray
 
-	// systray needs its own OS thread with a locked message loop (PLAN 2).
+	// systray needs its own OS thread with a locked message loop.
 	go func() {
 		runtime.LockOSThread()
 		systray.Run(tray.onReady, tray.onExit)
@@ -35,7 +35,7 @@ func main() {
 
 	err := wails.Run(&options.App{
 		Title: lifecycle.AppName,
-		// Compact desktop window: the week fits without maximize (AC-13).
+		// Compact desktop window: the week fits without maximize.
 		Width:     1100,
 		Height:    720,
 		MinWidth:  900,
@@ -51,7 +51,7 @@ func main() {
 			UniqueId: lifecycle.SingleInstanceID,
 			OnSecondInstanceLaunch: func(options.SecondInstanceData) {
 				// A second launch raises the running instance instead of starting
-				// a new process (PLAN 2).
+				// a new process.
 				app.ShowWindow()
 			},
 		},

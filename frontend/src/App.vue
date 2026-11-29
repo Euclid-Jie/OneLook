@@ -165,7 +165,7 @@ function onCreateAt(draft) {
   seriesDialog.value = { series: null, prefill: { ...draft } }
 }
 
-// Five-item menu dispatch (PLAN 8.1).
+// Five-item menu dispatch.
 async function onMenuAction(action) {
   const occurrence = menu.value?.occurrence
   menu.value = null
@@ -306,11 +306,11 @@ function toggleSidebar() {
 onMounted(() => {
   store.refreshAll()
   if (!connected.value) return
-  // Backend pushes (PLAN 2): tray/scheduler rounds report here.
+  // Backend pushes: tray/scheduler rounds report here.
   unsubscribers.push(on('sync:status', (status) => store.applySyncStatus(status)))
   unsubscribers.push(on('sync:error', (status) => store.applySyncStatus(status)))
   unsubscribers.push(on('occurrence:changed', () => store.onOccurrencesChanged()))
-  // Tray menu "设置" (PLAN 8.4).
+  // Tray menu "设置".
   unsubscribers.push(on('ui:open-settings', () => openSettings()))
 })
 

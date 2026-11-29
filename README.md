@@ -1,51 +1,137 @@
 # OneLook
 
-Windows 托盘日程软件：本地计划写进 iCloud「Sp Sync」日历，手机只读查看；企业微信与其它 iCloud 日历只读显示。
-Go + Wails v2 + Vue 3 + FullCalendar。需求背景与验收用例见 `PLAN.md`（历史需求文档，不再更新）。
+Windows 托盘日程软件：本地计划写进 iCloud「Sp Sync」日历，手机端只读查看；企业微信和其它 iCloud 日历只读显示。
 
-## 当前能力
+Go + Wails v2 + Vue 3 + FullCalendar，单文件 exe，本地 SQLite 是唯一编辑源。
 
-- **周视图**（FullCalendar timeGrid）：本地计划可拖拽/改期，外部日历事件按所属日历的颜色浅色只读；切换周时自动滚到当周最早日程前 30 分钟（默认 08:00 为上限）。
-- **循环计划**：本地存 RRULE，只把未来两周的 occurrence 物化成独立 VEVENT（不写 RRULE 到 iCloud）。
-- **单次调整**：移动一次（`overridden`）、跳过/恢复（`skipped`），UID 不变、不产生副本。
-  全天日程拖到时间格里按 30 分钟落位（不会变成 24 小时），时间格拖到全天行则占一整天。
-- **项目归档**：系列归属某个项目；侧栏「项目归档」点项目就展开它下面的任务（循环任务带 `循环` 标识，点任务直接编辑），归档/恢复一键切换；**周视图永远显示全部日程**（项目是收纳，不是筛选）；删除项目只解绑，不删日程。
-- **同步**：每 5 分钟（可配）读外部日历 → 物化 → 只写 `onelook-*` 到「Sp Sync」，指纹短路 + 412 单次探测重试 + `pending_deletes` 重试。日历读取、写日历回读、企业微信逐条 GET 并行；带 ETag 的资源直接复用缓存，企业微信未变化的日程不再重新 GET。本机实测稳态一轮 **0.9–1.4s**，冷启动偶发 2–6s（企业微信 REPORT 的服务器响应时间本身在波动；iCloud + 回读 + 规划约 0.5s）。首次升级或日程变更后会重新拉取。日志打印每轮 `round finished in …` 与各日历耗时。
-- **日历配色**：iCloud 把 `calendar-color` 放在 Apple 命名空间（`apple.com/ns/ical`），企业微信用 calendarserver 命名空间，且服务器可能把属性拆到多个 propstat —— PROPFIND 两个命名空间都问、合并同一 response 的所有成功 propstat、统一成 `#rrggbb`。仍然没有颜色的日历可在设置里手动指定（独立列 `color_override`，重新发现日历不会覆盖），没指定时前端按 id 取稳定的回退色（色块 = 可编辑，空心圈 = 只读）。
-- **腾讯会议**：外部日程描述里识别「腾讯会议号 / 入会密码 / 邀请链接」，详情页只显示会议号 + 密码（描述里的会议行会被剥掉），一键复制，`加入会议` 通过 `wemeet://page/inmeeting?meeting_code=…` 调起本机客户端；Go 侧重建设校验后的 URL 再交给 ShellExecute，不把原文拼进命令行。
-- **手机删除回读**（Phase 2）：只对 `onelook-*` 做每轮 `PROPFIND Depth:1`（只取 href/getetag），连续两轮缺失 + PUT 超 5 分钟 + 404 确认才标记 `phone_deleted`，不会重建。
-- **其它**：托盘三态图标、单实例、关闭隐藏、开机启动（HKCU Run）、DPAPI 存密码、文件日志（脱敏）、SQLite 备份导出。
+## 功能
 
-## 构建 / 运行 / 交付
+- **周视图**：FullCalendar timeGrid，本地计划可拖拽/改期；外部日历事件按所属日历的颜色浅色只读。时间重叠的日程并排分栏，不会互相叠压。
+- **循环计划**：本地存 RRULE，只把未来两周的 occurrence 物化成独立 VEVENT；不写 RRULE 到 iCloud。
+- **单次调整**：移动一次、跳过/恢复本次；UID 不变，不产生副本。
+- **项目归档**：系列归属某个项目；侧栏展开项目查看任务，归档/恢复一键切换；周视图永远显示全部日程（项目是收纳，不是筛选）。
+- **只读日历**：企业微信、iCloud 其它日历只读；日历颜色可手动覆盖。
+- **同步**：按间隔读取外部日历 → 物化窗口 → 只写 `onelook-*` 到写日历；指纹短路、412 重试、`pending_deletes` 重试、手机删除回读。
+- **腾讯会议**：从外部日程描述识别会议号/密码/邀请链接，校验后一键入会。
+- **托盘**：关闭窗口隐藏到托盘、三态图标、单实例、开机启动、DPAPI 存密码、文件日志、退出时 JSON 导出。
 
-`main.go` 用 `//go:embed all:frontend/dist` 嵌前端，必须先构建前端：
+## 打包（Windows）
+
+### 环境要求
+
+- Windows 10 / 11
+- Go 1.23+
+- Node.js 18+（含 npm）
+- Wails v2 CLI：
+
+  ```powershell
+  go install github.com/wailsapp/wails/v2/cmd/wails@latest
+  ```
+
+- WebView2 Runtime（Windows 10/11 一般已内置）
+
+检查环境：
 
 ```powershell
-npm --prefix frontend install
-npm --prefix frontend test          # 128 条纯 node 断言
-npm --prefix frontend run build
-go build ./...
-go test ./...
-
-wails build -platform windows/amd64 -ldflags "-H windowsgui"
-# -> build\bin\OneLook.exe
+go version
+node -v
+wails doctor
 ```
 
-**每次交付都必须重新打包**：跑完 `wails build` 并确认 `build\bin\OneLook.exe` 更新过；只跑 `go build` / `npm run build` 不算交付（exe 内嵌 `frontend/dist`，不重新打包用户看不到前端改动）。
+### 一次完整打包
 
-打包前先退出正在运行的 OneLook：`wails build` 会把被占用的 exe 改名成 `OneLook.exe~`。
+```powershell
+cd OneLook
+
+# 1. 前端依赖（测试和手动构建需要；wails build 也会自动安装）
+npm --prefix frontend install
+
+# 2. 测试
+npm --prefix frontend test
+go test ./...
+
+# 3. 打包（前端会被内嵌进 exe）
+wails build -platform windows/amd64 -ldflags "-H windowsgui"
+```
+
+产物：`build\bin\OneLook.exe`。单文件，无需额外 DLL；目标机只需要 WebView2。
+
+### 打包注意事项
+
+- **打包前先退出正在运行的 OneLook**。exe 被占用时 Wails 会把它改名为 `OneLook.exe~`，新包不会覆盖旧文件。
+- **只跑 `go build ./...` 或 `npm run build` 不算打包**：exe 内嵌 `frontend/dist`，前端改动必须重新执行 `wails build`。
+- 改版本号：改 `wails.json` 的 `info.productVersion`，重新打包后 exe 属性里的版本随之更新；`build/windows/info.json` 只是模板，一般不用动。
+- 修改托盘/窗口图标：`build/windows/icon.ico`、`build/appicon.png`（重生成图标可用 `go run ./tools/icongen`）。
+
+### 开发模式
+
+```powershell
+wails dev
+```
+
+### 只构建前端
+
+```powershell
+npm --prefix frontend run build   # -> frontend/dist
+```
+
+`main.go` 通过 `//go:embed all:frontend/dist` 把该目录打进 exe。
+
+## 安装与运行
+
+直接运行 `build\bin\OneLook.exe`：
+
+- 首次启动在「设置」里填企业微信 / iCloud 的 CalDAV 地址与账号，点「加载日历」勾选只读日历。
+- 选择一个 iCloud 日历作为写日历（会自动预选名为 `Sp Sync` 的日历）。
+- 关闭窗口只隐藏到托盘；托盘菜单可打开主窗口、立即同步、设置、退出。
 
 ## 数据与凭据
 
-- 数据库/导出/日志：`%APPDATA%\OneLook\`（`onelook.db`、`onelook-export.json`、`onelook.log`；`ONELOOK_DATA_DIR` 可覆盖）。
-- 密码：DPAPI 加密文件 `<数据目录>\secrets\`，不写 SQLite、不进日志。
-- `key.txt` 是本机真实凭据，已被 `.gitignore` 排除，任何代码都不读它。
+- 数据目录：`%APPDATA%\OneLook\`
+  - `onelook.db`：本地 SQLite（唯一编辑源）
+  - `onelook-export.json`：退出时自动导出的 JSON 备份
+  - `onelook.log`：诊断日志（已脱敏、有大小上限）
+  - `secrets\`：DPAPI 加密的密码
+- 环境变量 `ONELOOK_DATA_DIR` 可覆盖数据目录。
+- 密码只走 DPAPI，不写 SQLite、不写日志、不写导出。
+
+## 测试
+
+```powershell
+npm --prefix frontend test   # node --test：纯函数模型 + UI 契约
+go test ./...
+```
 
 ## 已知限制
 
-- 手机端是只读展示：在手机上改时间/标题不回传（删除会通过 Phase 2 回读标记为「手机删除」）。
-- 只展示未来两周的物化结果；窗口外的历史行保留但不更新。
-- 某些企业微信日历的 CalDAV 对象取不到正文（列表有条目、每条 GET 404），此类日历在设置里取消勾选即可，OneLook 侧无法修复。
-- 「提醒」等 VTODO 列表不是事件日历，勾选也不会显示事件。
-- 归档项目目前只收起货架与「新建计划」下拉，已物化的循环仍按计划推送；「归档 = 停止未来推送」需要另做（涉及物化与远端删除）。
-- iCloud 某些账号/日历不发布颜色，此时用设置里的手动取色；手动色优先于服务器色。
+- Windows only（Wails、DPAPI、systray）。
+- 手机端只读：在手机上改时间/标题不回传；删除会被回读标记为「手机删除」，不会重建。
+- 只物化未来两周；窗口外的历史行保留但不再更新。
+- 某些企业微信日历的 CalDAV 对象取不到正文（列表有条目、逐条 GET 404），只能取消勾选。
+- 项目是归档不是筛选：已归档项目目前仍会物化和推送，暂不支持「归档 = 停推」。
+
+## 技术栈
+
+Go 1.23+ · Wails v2 · Vue 3 · Vite · Pinia · FullCalendar 6 · modernc.org/sqlite · getlantern/systray
+
+## 目录
+
+```
+main.go / app.go / tray.go / window.go / scheduler.go   应用入口、Wails bindings、托盘、同步定时器
+internal/caldav     CalDAV 发现、只读抓取、写入边界、颜色归一
+internal/ics        ICS 解析/生成、VTIMEZONE（含 TZ08）
+internal/recurrence 循环规则展开、窗口物化、单次移动/跳过
+internal/store      SQLite schema（v5）与持久化
+internal/sync       同步轮、外部日历读取、写日历回读
+internal/secret     DPAPI 凭据
+internal/lifecycle  单实例、托盘状态、开机启动、退出策略
+internal/shell      Windows URL 启动（ShellExecuteW）
+internal/trayicon   托盘图标
+frontend/src        Vue 3 + FullCalendar 周视图与各弹窗
+frontend/test       node --test 测试
+tools/icongen       图标生成
+```
+
+## License
+
+[MIT](LICENSE) © 2026 OneLook contributors

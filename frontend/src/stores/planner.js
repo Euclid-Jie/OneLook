@@ -215,7 +215,7 @@ export const usePlannerStore = defineStore('planner', {
         await Promise.all([this.loadSyncStatus(), this.loadWeek(), this.loadSkipped()])
       }
     },
-    // Pushed by the backend (app.go events, PLAN 2 event bus).
+    // Pushed by the backend.
     // A degraded calendar arrives as `warnings`: it is shown as a note and it is
     // NOT an error (lastError stays empty, so the week view keeps working).
     applySyncStatus(status) {
@@ -294,23 +294,6 @@ export const usePlannerStore = defineStore('planner', {
     // and runEdit refreshes the week view + the list right away.
     async restoreSkipped(id) {
       return this.runEdit('RestoreOccurrence', [id])
-    },
-
-    // ------------------------------------------------------ SP rule migration
-    // importSPRules imports the three fixed rules (PLAN 10). A repeated click is
-    // idempotent: the backend answers created=0 / skipped=3 and the UI shows it,
-    // it is not an error. The week view is refreshed so the materialized slots
-    // appear without waiting for a sync round.
-    async importSPRules() {
-      this.error = ''
-      try {
-        const result = await invoke('ImportSPRules')
-        await Promise.all([this.loadWeek(), this.loadSkipped(), this.loadSyncStatus()])
-        return result
-      } catch (err) {
-        this.error = err.message || String(err)
-        throw err
-      }
     },
 
     // ------------------------------------------------------------ settings

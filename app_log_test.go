@@ -120,7 +120,7 @@ func logTestApp(t *testing.T, stderr *bytes.Buffer) (*App, string) {
 	return app, filepath.Join(dir, LogFileName)
 }
 
-// TestLogRedaction is AC-S4: a real round logs the failing calendar (name,
+// TestLogRedaction: a real round logs the failing calendar (name,
 // method, status) into onelook.log and never the password, the account name or
 // any part of an ICS body.
 func TestLogRedaction(t *testing.T) {

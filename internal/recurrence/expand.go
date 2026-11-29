@@ -12,7 +12,7 @@ import (
 // inside [from, to).
 //
 // External events are cached as master rows only; expansion happens in memory
-// when a view is rendered (PLAN 6.2) and never touches the database.
+// when a view is rendered and never touches the database.
 func ExpandRule(startMS, durationMS int64, rule string, loc *time.Location, from, to time.Time) ([]int64, error) {
 	if loc == nil {
 		loc = time.Local

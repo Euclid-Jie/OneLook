@@ -45,8 +45,8 @@ type OccurrenceView struct {
 	// is an archive folder in the UI, never a filter, so the week is always the
 	// whole week.
 	ProjectID string `json:"projectId"`
-	// PhoneDeletedAt is the epoch-ms of a confirmed phone-side deletion (PLAN
-	// 5.4); 0 for every other occurrence. The "已跳过" list shows it so the user
+	// PhoneDeletedAt is the epoch-ms of a confirmed phone-side deletion; 0 for
+	// every other occurrence. The "已跳过" list shows it so the user
 	// can tell "我跳过的" from "手机上删掉的".
 	PhoneDeletedAt int64  `json:"phoneDeletedAt,omitempty"`
 	Source         string `json:"source"` // local | wecom | icloud
@@ -54,12 +54,12 @@ type OccurrenceView struct {
 	ReadOnly       bool   `json:"readOnly"`
 	// DefaultStartMS/DefaultEndMS are the series default times of SlotDate.
 	// The week view compares a drop against them to decide between
-	// OverrideOccurrence and ResetOccurrence (PLAN 4.3).
+	// OverrideOccurrence and ResetOccurrence.
 	DefaultStartMS int64 `json:"defaultStartMs"`
 	DefaultEndMS   int64 `json:"defaultEndMs"`
 }
 
-// SeriesRequest is the create/update payload (PLAN 8.2).
+// SeriesRequest is the create/update payload.
 //
 // ProjectID is optional on purpose:
 //
@@ -132,31 +132,20 @@ type ProjectView struct {
 	IsUngrouped bool   `json:"isUngrouped,omitempty"`
 }
 
-// UpdateSeriesResult carries the rule-change warnings (PLAN 4.5).
+// UpdateSeriesResult carries the rule-change warnings.
 type UpdateSeriesResult struct {
 	Series   SeriesView `json:"series"`
 	Warnings []string   `json:"warnings"`
 }
 
-// ImportResult reports what ImportSPRules did (PLAN 10).
-type ImportResult struct {
-	// Created counts the fixed rules that were inserted in this call.
-	Created int `json:"created"`
-	// Skipped counts the rules that already existed (never overwritten).
-	Skipped int `json:"skipped"`
-	// Materialized counts the occurrences created in the current window. Past
-	// occurrences are never back-filled (PLAN 10 "不导入历史已完成任务").
-	Materialized int `json:"materialized"`
-}
-
-// OverrideRequest moves a single occurrence (PLAN 4.3).
+// OverrideRequest moves a single occurrence.
 type OverrideRequest struct {
 	StartMS int64 `json:"startMs"`
 	EndMS   int64 `json:"endMs"`
 	AllDay  bool  `json:"allDay"`
 }
 
-// SyncStatus feeds the tray state and the header (PLAN 2).
+// SyncStatus feeds the tray state and the header.
 type SyncStatus struct {
 	State          string `json:"state"`
 	LastSyncAt     int64  `json:"lastSyncAt"`
@@ -198,7 +187,7 @@ type Settings struct {
 	LaunchAtStartup     bool   `json:"launchAtStartup"`
 	Theme               string `json:"theme"`
 	// AutostartPending is true when the saved switch does not match the machine
-	// yet (registry write failed). The UI must not show it as active (PLAN 8.3).
+	// yet (registry write failed). The UI must not show it as active.
 	AutostartPending bool `json:"autostartPending"`
 	// ReadCalendarIDs is the set of calendars ticked as read-only (is_read).
 	// A nil list leaves the current selection untouched; an empty list clears it.
@@ -251,7 +240,7 @@ func appendWarning(list []string, warning string) []string {
 	return append(append([]string(nil), list...), warning)
 }
 
-// App is the Wails binding surface (PLAN 2 table).
+// App is the Wails binding surface.
 type App struct {
 	mu        sync.Mutex
 	ctx       context.Context
@@ -266,7 +255,7 @@ type App struct {
 	// warnings are the per-calendar degradations of the last round.
 	warnings []string
 	// quitting is set by an explicit "退出" and lets beforeClose release the
-	// window instead of hiding it (PLAN 2).
+	// window instead of hiding it.
 	quitting bool
 	tray     *trayController
 	// diag is the log sink (stderr + the bounded onelook.log once startup
@@ -365,7 +354,7 @@ func (a *App) startup(ctx context.Context) {
 		}
 	}
 
-	// PLAN 12: materialize the window on start before the UI asks for data.
+	// Materialize the window on start before the UI asks for data.
 	if _, err := recurrence.MaterializeAll(ctx, st, time.Now()); err != nil {
 		a.logger.Printf("%s: startup materialize failed: %v", lifecycle.AppName, err)
 		a.lastError = err.Error()
@@ -373,12 +362,12 @@ func (a *App) startup(ctx context.Context) {
 		a.refreshTray()
 	}
 
-	// PLAN 8.3: the Run entry follows the saved switch. Rewriting it on every
+	// The Run entry follows the saved switch. Rewriting it on every
 	// start is the self-heal path for a moved executable.
 	a.reconcileAutostart(ctx, st)
 
 	// The timer keeps the tray in sync with the settings (default every 5 min)
-	// and stops with the app's context (PLAN 7 "每次同步（手动 / 托盘 / 每 5 分钟）").
+	// and stops with the app's context.
 	a.startScheduler(ctx)
 
 	// A previous shutdown with unsynced changes asks for an early round.
@@ -395,7 +384,7 @@ func (a *App) startup(ctx context.Context) {
 	}
 }
 
-// shutdown applies the PLAN 12 exit policy.
+// shutdown applies the exit policy.
 func (a *App) shutdown(_ context.Context) {
 	a.stopScheduler()
 	if a.st == nil {
@@ -436,7 +425,7 @@ func (a *App) shutdown(_ context.Context) {
 	a.closeLogFile()
 }
 
-// beforeClose hides the window instead of quitting (PLAN 2).
+// beforeClose hides the window instead of quitting.
 //
 // An explicit quit (tray "退出" / App.Quit) must NOT be swallowed here: Wails asks
 // beforeClose first, so hiding and returning true would leave the process alive
@@ -480,8 +469,7 @@ func (a *App) Quit() {
 	quitAppFn(ctx)
 }
 
-// openSettings raises the window and asks the UI to switch to the settings page
-// (tray menu "设置", PLAN 8.4).
+// openSettings raises the window and asks the UI to switch to the settings page.
 func (a *App) openSettings() {
 	a.ShowWindow()
 	a.EmitStatus(eventOpenSettings, map[string]any{"at": time.Now().UnixMilli()})
@@ -533,7 +521,7 @@ func (a *App) GetStartupError() string {
 // ------------------------------------------------------------------ bindings
 
 // GetOccurrences returns local occurrences plus the expanded external events in
-// [startMs, endMs) (PLAN 2).
+// [startMs, endMs).
 func (a *App) GetOccurrences(startMs, endMs int64) ([]OccurrenceView, error) {
 	st, err := a.storeReady()
 	if err != nil {
@@ -549,7 +537,7 @@ func (a *App) GetOccurrences(startMs, endMs int64) ([]OccurrenceView, error) {
 		return nil, err
 	}
 	// Local occurrences are always shown; hidden statuses are filtered here so a
-	// skipped row keeps its place in the "已跳过" list (PLAN 4.4).
+	// skipped row keeps its place in the "已跳过" list.
 	out, err := a.localOccurrenceViews(ctx, st, local, true)
 	if err != nil {
 		return nil, err
@@ -612,7 +600,7 @@ func (a *App) localOccurrenceViews(ctx context.Context, st *store.Store,
 // GetSkippedOccurrences returns the "已跳过" rows of [startMs, endMs).
 //
 // It is additive: GetOccurrences keeps hiding skipped occurrences, while this
-// list makes RestoreOccurrence reachable (PLAN 4.4).
+// list makes RestoreOccurrence reachable.
 func (a *App) GetSkippedOccurrences(startMs, endMs int64) ([]OccurrenceView, error) {
 	st, err := a.storeReady()
 	if err != nil {
@@ -686,7 +674,7 @@ func occurrenceView(o store.Occurrence, series store.Series) OccurrenceView {
 }
 
 // expandExternal turns one cached master row into display occurrences, expanding
-// RRULE in memory only (PLAN 6.2).
+// RRULE in memory only.
 func expandExternal(e store.ExternalEvent, startMs, endMs int64, source string) ([]OccurrenceView, error) {
 	if e.StartMS == nil {
 		return nil, nil
@@ -726,7 +714,7 @@ func expandExternal(e store.ExternalEvent, startMs, endMs int64, source string) 
 	return out, nil
 }
 
-// CreateSeries creates a series and materializes it immediately (PLAN 2).
+// CreateSeries creates a series and materializes it immediately.
 //
 // The project is resolved INSIDE the transaction: an unknown project id fails the
 // whole transaction, so a half-created series can never reach the database.
@@ -764,7 +752,7 @@ func (a *App) CreateSeries(req SeriesRequest) (SeriesView, error) {
 }
 
 // UpdateSeries applies a new definition, warns about destroyed adjustments and
-// re-materializes the window (PLAN 4.5).
+// re-materializes the window.
 //
 // The project attribution keeps its meaning even under concurrency: the OLD row
 // is read inside the same transaction that writes the new one, so a concurrent
@@ -860,7 +848,7 @@ func resolveProjectID(q store.Querier, attribution *string, current string) (str
 	return id, nil
 }
 
-// DeleteSeries deletes every remote event and the local rows (PLAN 4.6).
+// DeleteSeries deletes every remote event and the local rows.
 func (a *App) DeleteSeries(id string) error {
 	st, err := a.storeReady()
 	if err != nil {
@@ -1034,7 +1022,7 @@ func (a *App) projectViewFor(ctx context.Context, st *store.Store, p store.Proje
 }
 
 // OverrideOccurrence moves one occurrence; dropping it back on the series default
-// returns it to active (PLAN 4.3).
+// returns it to active.
 func (a *App) OverrideOccurrence(id string, req OverrideRequest) (OccurrenceView, error) {
 	st, err := a.storeReady()
 	if err != nil {
@@ -1083,7 +1071,7 @@ func (a *App) OverrideOccurrence(id string, req OverrideRequest) (OccurrenceView
 	return view, err
 }
 
-// SkipOccurrence marks one occurrence skipped (PLAN 4.4).
+// SkipOccurrence marks one occurrence skipped.
 func (a *App) SkipOccurrence(id string) error {
 	st, err := a.storeReady()
 	if err != nil {
@@ -1104,7 +1092,7 @@ func (a *App) SkipOccurrence(id string) error {
 	})
 }
 
-// RestoreOccurrence un-skips one occurrence, keeping any override (PLAN 4.4).
+// RestoreOccurrence un-skips one occurrence, keeping any override.
 func (a *App) RestoreOccurrence(id string) (OccurrenceView, error) {
 	st, err := a.storeReady()
 	if err != nil {
@@ -1144,8 +1132,8 @@ func (a *App) RestoreOccurrence(id string) (OccurrenceView, error) {
 }
 
 // ResetOccurrence returns one occurrence to its series default (status=active,
-// override cleared) — the "拖回默认位置" action of PLAN 8.1. It is additive: the
-// PLAN 2 surface keeps every method it lists.
+// override cleared) — the "拖回默认位置" action. It is additive: the
+// binding surface keeps every method it lists.
 func (a *App) ResetOccurrence(id string) (OccurrenceView, error) {
 	st, err := a.storeReady()
 	if err != nil {
@@ -1206,7 +1194,7 @@ func (a *App) ListSeries() ([]SeriesSummary, error) {
 }
 
 // GetSeries returns one series definition with its next-3 preview, which is what
-// the "编辑整个系列" dialog loads (PLAN 8.2). Additive to the PLAN 2 table.
+// the "编辑整个系列" dialog loads. Additive to the binding surface.
 func (a *App) GetSeries(id string) (SeriesView, error) {
 	st, err := a.storeReady()
 	if err != nil {
@@ -1219,7 +1207,7 @@ func (a *App) GetSeries(id string) (SeriesView, error) {
 	return a.seriesView(context.Background(), series)
 }
 
-// TriggerSync runs one real synchronisation round now (PLAN 7).
+// TriggerSync runs one real synchronisation round now.
 //
 // Errors are also pushed as sync:error so the UI can show them without polling;
 // a failed round leaves the local data intact and the next round retries.
@@ -1291,7 +1279,7 @@ func (a *App) runSyncRound(ctx context.Context) (syncengine.SyncResult, error) {
 		a.EmitStatus(eventSyncStatus, status)
 	}
 	if result.OccurrencesChanged {
-		// PLAN 7 step 6: the materialized occurrence list changed.
+		// Step 6: the materialized occurrence list changed.
 		a.EmitStatus(eventOccurrenceChange, map[string]any{"at": finished.UnixMilli()})
 	}
 	return result, err
@@ -1381,8 +1369,8 @@ func (a *App) GetCalendars() ([]CalendarView, error) {
 	return calendarViews(cals), nil
 }
 
-// LoadCalendars runs the real discovery flow and registers what it finds
-// (PLAN 6.0). Selection (is_read / is_write) stays a user decision; the first
+// LoadCalendars runs the real discovery flow and registers what it finds.
+// Selection (is_read / is_write) stays a user decision; the first
 // run auto-selects the "Sp Sync" write candidate.
 func (a *App) LoadCalendars(source string) ([]CalendarView, error) {
 	st, err := a.storeReady()
@@ -1434,7 +1422,7 @@ func (a *App) SetCalendarColor(id, color string) ([]CalendarView, error) {
 }
 
 // TestConnection verifies one provider at discovery level; the result is already
-// redacted by the engine (PLAN 8.3).
+// redacted by the engine.
 func (a *App) TestConnection(source string) (ConnectionResult, error) {
 	src, err := parseCalendarSource(source)
 	if err != nil {
@@ -1531,7 +1519,7 @@ func (a *App) GetSettings() (Settings, error) {
 	return s, nil
 }
 
-// SaveSettings persists configuration; passwords go to DPAPI only (PLAN 8.3).
+// SaveSettings persists configuration; passwords go to DPAPI only.
 func (a *App) SaveSettings(s Settings) error {
 	st, err := a.storeReady()
 	if err != nil {
@@ -1573,7 +1561,7 @@ func (a *App) SaveSettings(s Settings) error {
 	if err != nil {
 		return err
 	}
-	// Calendar selection is a user decision (PLAN 6.0): only one iCloud calendar
+	// Calendar selection is a user decision: only one iCloud calendar
 	// can be the write target. A nil list means "the caller does not manage the
 	// selection" and leaves is_read/is_write alone.
 	if s.ReadCalendarIDs != nil {
@@ -1601,7 +1589,7 @@ func (a *App) SaveSettings(s Settings) error {
 	if engine != nil {
 		a.applyWriteCalendar(ctx, st, engine)
 	}
-	// PLAN 8.3: apply the launch switch to the real machine. Enabling always
+	// Apply the launch switch to the real machine. Enabling always
 	// re-writes the value (self-heal after a move); disabling only touches the
 	// registry when it can be on; a pending failure is retried on every save.
 	previousEnabled := previousStartup == "1"
@@ -1613,7 +1601,7 @@ func (a *App) SaveSettings(s Settings) error {
 		}
 	}
 	// The logger redacts whatever the two provider passwords are, so a botched
-	// error message can never print them (PLAN 12).
+	// error message can never print them.
 	a.logger.SetSecrets(a.loadSecretValues()...)
 	return nil
 }
@@ -1621,7 +1609,7 @@ func (a *App) SaveSettings(s Settings) error {
 // --------------------------------------------------------------- internals
 
 // edit serialises a UI write with the sync rounds whatever the surface: the
-// engine gate is the same mutex SyncOnce holds (PLAN 7 "并发安全").
+// engine gate is the same mutex SyncOnce holds.
 func (a *App) edit(fn func() error) error {
 	a.mu.Lock()
 	engine := a.engine
@@ -1652,7 +1640,7 @@ func (a *App) applyWriteCalendar(ctx context.Context, st *store.Store, engine *s
 // ------------------------------------------------------------- autostart
 
 // applyAutostart makes the machine match the saved launch switch and records
-// whether the switch is still owed (PLAN 8.3: never report a false success).
+// whether the switch is still owed.
 //
 // The setting row is written by SaveSettings before this runs, so a registry
 // failure never loses the user's choice: it only marks it as pending.
@@ -1698,88 +1686,6 @@ func (a *App) reconcileAutostart(ctx context.Context, st *store.Store) {
 	}
 }
 
-// ------------------------------------------------------------ SP rule import
-
-// spRule is one fixed PLAN 10 migration rule.
-type spRule struct {
-	ID        string
-	Title     string
-	RRule     string
-	StartDate string
-}
-
-// Fixed UUIDs: re-running the import must be a no-op, so the identity of a rule
-// is a constant and is never derived from the title or the clock.
-const (
-	spRuleUpdateNavID     = "1f6c9a24-3d70-4b81-9e52-6a0d7c4b8e01"
-	spRuleMaterialsID     = "1f6c9a24-3d70-4b81-9e52-6a0d7c4b8e02"
-	spRuleMonthlyReportID = "1f6c9a24-3d70-4b81-9e52-6a0d7c4b8e03"
-)
-
-// spRules are the three SP task rules of PLAN 10, verbatim: weekly Tuesday
-// (all-day) for the two update tasks, first Wednesday for the monthly report.
-var spRules = []spRule{
-	{ID: spRuleUpdateNavID, Title: "更新净值", RRule: "FREQ=WEEKLY;BYDAY=TU", StartDate: "2026-11-17"},
-	{ID: spRuleMaterialsID, Title: "更新代销材料", RRule: "FREQ=WEEKLY;BYDAY=TU", StartDate: "2026-11-17"},
-	{ID: spRuleMonthlyReportID, Title: "后维月报 图片", RRule: "FREQ=MONTHLY;BYDAY=1WE", StartDate: "2026-12-02"},
-}
-
-// ImportSPRules imports the three SP rules idempotently (PLAN 10). A rule that
-// already exists is skipped and never overwritten, so user edits survive a
-// second click. The three inserts and the materialization of the CURRENT window
-// share one transaction: a failure leaves no partial import behind. Past
-// occurrences are not back-filled.
-func (a *App) ImportSPRules() (ImportResult, error) {
-	st, err := a.storeReady()
-	if err != nil {
-		return ImportResult{}, err
-	}
-	return a.importSPRules(context.Background(), st, spRules, a.now())
-}
-
-// importSPRules is the injectable form of ImportSPRules (tests break one rule).
-func (a *App) importSPRules(ctx context.Context, st *store.Store, rules []spRule, now time.Time) (ImportResult, error) {
-	var result ImportResult
-	err := a.edit(func() error {
-		return st.WithTx(ctx, func(tx *sql.Tx) error {
-			for _, rule := range rules {
-				var exists int
-				if err := tx.QueryRow(`SELECT count(*) FROM series WHERE id = ?`, rule.ID).Scan(&exists); err != nil {
-					return fmt.Errorf("onelook: probe imported rule %q: %w", rule.Title, err)
-				}
-				if exists > 0 {
-					result.Skipped++
-					continue
-				}
-				created, err := store.InsertSeriesTx(tx, store.Series{
-					ID:        rule.ID,
-					Title:     rule.Title,
-					RRule:     rule.RRule,
-					StartDate: rule.StartDate,
-					AllDay:    true,
-					Timezone:  store.DefaultTimezone,
-					IsActive:  true,
-					CreatedAt: now.UnixMilli(),
-				})
-				if err != nil {
-					return err
-				}
-				materialized, err := recurrence.MaterializeSeriesTx(tx, created, now)
-				if err != nil {
-					return fmt.Errorf("onelook: materialize imported rule %q: %w", rule.Title, err)
-				}
-				result.Created++
-				result.Materialized += materialized.Created
-			}
-			return nil
-		})
-	})
-	if err != nil {
-		return ImportResult{}, err
-	}
-	return result, nil
-}
-
 // waitForIdleSync waits (bounded) until no sync round is running.
 func (a *App) waitForIdleSync(budget time.Duration) {
 	deadline := time.Now().Add(budget)
@@ -1813,7 +1719,7 @@ func (a *App) loadSecretValues() []string {
 }
 
 // redactError masks the provider passwords in an error before it is logged or
-// stored (PLAN 12 / AC-7).
+// stored.
 func (a *App) redactError(err error) error {
 	if err == nil {
 		return nil

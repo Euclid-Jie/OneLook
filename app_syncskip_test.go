@@ -16,7 +16,7 @@ import (
 	syncengine "onelook/internal/sync"
 )
 
-// This file pins AC-R3 at the binding level: "立即同步" landing on a round that is
+// This file pins the binding contract: "立即同步" landing on a round that is
 // still running is a SKIP, not a failure.
 //
 // Before the fix TriggerSync returned sync.ErrSyncInProgress, the user got an

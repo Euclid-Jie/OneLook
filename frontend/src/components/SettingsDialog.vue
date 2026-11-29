@@ -4,13 +4,9 @@ import { computed, reactive, ref, watch } from 'vue'
 import {
   SYNC_INTERVAL_RANGE,
   READ_WINDOW_RANGE,
-  SP_IMPORT_ACTION_LABEL,
-  SP_IMPORT_CONFIRM_TEXT,
-  SP_IMPORT_RULES,
   THEMES,
   WINDOW_DAYS_RANGE,
   passwordPlaceholder,
-  spImportSummary,
   testResultLine,
   toForm,
   toPayload,
@@ -28,12 +24,6 @@ const notice = ref('')
 const busy = ref('')
 const testResult = ref(null)
 const testSource = ref('icloud')
-
-// SP import: the button only opens the second confirmation; ImportSPRules runs
-// after "确认导入". spResult keeps the last created/skipped answer on screen.
-const spConfirm = ref(false)
-const spResult = ref(null)
-const spBusy = computed(() => busy.value === 'sp-import')
 
 watch(
   () => store.settings,
@@ -99,22 +89,6 @@ async function setCalendarColor(calendar, color) {
     error.value = err.message || String(err)
   } finally {
     colorBusy.value = ''
-  }
-}
-
-// runImport is only reachable from the confirmation box (二次确认).
-async function runImport() {
-  error.value = ''
-  spResult.value = null
-  busy.value = 'sp-import'
-  try {
-    const result = await store.importSPRules()
-    spResult.value = result
-    spConfirm.value = false
-  } catch (err) {
-    error.value = err.message || String(err)
-  } finally {
-    busy.value = ''
   }
 }
 
@@ -306,50 +280,6 @@ void reload
               </select>
             </label>
           </div>
-        </fieldset>
-
-        <fieldset class="field-group">
-          <legend>SP 迁移（固定 3 条规则）</legend>
-          <p class="dialog-hint">{{ SP_IMPORT_CONFIRM_TEXT }}</p>
-          <div v-if="!spConfirm" class="field-row">
-            <button
-              type="button"
-              class="btn btn-ghost btn-compact"
-              data-testid="sp-import"
-              :disabled="busy !== ''"
-              @click="spConfirm = true"
-            >
-              {{ SP_IMPORT_ACTION_LABEL }}
-            </button>
-          </div>
-          <div v-else class="confirm-box" data-testid="sp-import-confirm">
-            <p><strong>确认导入？</strong></p>
-            <p>{{ SP_IMPORT_CONFIRM_TEXT }}</p>
-            <ul>
-              <li v-for="rule in SP_IMPORT_RULES" :key="rule.title">{{ rule.title }} — {{ rule.cadence }}</li>
-            </ul>
-            <div class="field-row">
-              <button
-                type="button"
-                class="btn btn-compact"
-                data-testid="sp-import-ok"
-                :disabled="spBusy"
-                @click="runImport()"
-              >
-                {{ spBusy ? '导入中…' : '确认导入' }}
-              </button>
-              <button
-                type="button"
-                class="btn btn-ghost btn-compact"
-                data-testid="sp-import-cancel"
-                :disabled="spBusy"
-                @click="spConfirm = false"
-              >
-                取消
-              </button>
-            </div>
-          </div>
-          <p v-if="spResult" class="notice" data-testid="sp-import-result">{{ spImportSummary(spResult) }}</p>
         </fieldset>
 
         <p v-if="testResult" class="notice" data-testid="test-result">

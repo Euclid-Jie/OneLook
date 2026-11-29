@@ -94,7 +94,7 @@ func calendarByID(t *testing.T, st *store.Store, id string) store.Calendar {
 	return store.Calendar{}
 }
 
-// TestCalendarWarnings is AC-S2: two read-only calendars, one refused by the
+// TestCalendarWarnings: two read-only calendars, one refused by the
 // server and one healthy. The round succeeds, the healthy calendar is refreshed,
 // the refused one keeps its previous cache and the user sees a warning.
 func TestCalendarWarnings(t *testing.T) {
@@ -219,7 +219,7 @@ func TestCalendarWarnings(t *testing.T) {
 	})
 }
 
-// TestCalendarCache is AC-S2 (second half): a transaction that fails after the
+// TestCalendarCache is the second half: a transaction that fails after the
 // upsert/prune/status work started rolls every part of it back, so a broken
 // round can never leave a half-refreshed cache behind.
 func TestCalendarCache(t *testing.T) {
@@ -302,7 +302,7 @@ func TestCalendarCache(t *testing.T) {
 	}
 }
 
-// TestErrorMatrix is AC-S3: only the collection REPORT's 400/403/404 is a
+// TestErrorMatrix: only the collection REPORT's 400/403/404 is a
 // warning; everything else stays a hard error of the round.
 func TestErrorMatrix(t *testing.T) {
 	type result struct {
@@ -487,7 +487,7 @@ func TestCalendarWarningsDoNotLeakSecrets(t *testing.T) {
 	}
 }
 
-// TestPartialFetch is AC-R2: the per-resource GET of the WeCom read path.
+// TestPartialFetch covers the per-resource GET of the WeCom read path.
 //
 // The real failure was `caldav: not found: caldav: GET
 // https://caldav.wecom.work/calendar/.../x.ics: HTTP 404` aborting the whole

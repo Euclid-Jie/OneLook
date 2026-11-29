@@ -44,22 +44,6 @@ export namespace main {
 	        this.message = source["message"];
 	    }
 	}
-	export class ImportResult {
-	    created: number;
-	    skipped: number;
-	    materialized: number;
-	
-	    static createFrom(source: any = {}) {
-	        return new ImportResult(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.created = source["created"];
-	        this.skipped = source["skipped"];
-	        this.materialized = source["materialized"];
-	    }
-	}
 	export class OccurrenceView {
 	    id: string;
 	    seriesId: string;

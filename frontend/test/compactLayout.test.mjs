@@ -1,4 +1,4 @@
-// AC-13 (+ AC-15 regression): compact layout contract.
+// Compact layout contract.
 //
 // The layout is CSS + one option factory + one Go literal, so the contract is
 // asserted statically: the design tokens (13px type, 1.4 line height, 4/8/12
@@ -119,6 +119,9 @@ test('FullCalendar keeps the 30-minute / 00:00-24:00 grid and scrolls to the com
   assert.equal(options.allDaySlot, true)
   assert.equal(options.initialView, 'timeGridWeek')
   assert.equal(options.height, '100%')
+  // Partial overlaps must never be drawn on top of a longer event: timeGrid's
+  // default slotEventOverlap=true doubles a nested event's width and stacks it.
+  assert.equal(options.slotEventOverlap, false)
 
   const module = src('src', 'lib', 'calendarOptions.js')
   assert.ok(module.includes("slotMinTime: '00:00:00'"))
@@ -153,7 +156,7 @@ test('dialogs stay compact and no UI framework was added', () => {
   }
 })
 
-// ------------------------------------------------------- AC-15 (no regression)
+// ------------------------------------------------------- no regression
 
 const T0 = new Date(2026, 2, 4, 9, 0, 0).getTime()
 const HALF_HOUR = 30 * 60 * 1000

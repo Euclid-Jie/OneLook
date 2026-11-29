@@ -2,7 +2,7 @@
 // the materialization window and owns the occurrence state machine
 // (active / overridden / skipped / deleted).
 //
-// PLAN 4.2 window definition:
+// Window definition:
 //
 //	windowStart       = local today 00:00
 //	windowEndExclusive = windowStart + 15 days   (today + 14 following days)
@@ -16,7 +16,7 @@ import (
 	"time"
 )
 
-// WindowDays is the configurable materialization horizon (PLAN 4.2).
+// WindowDays is the configurable materialization horizon.
 const WindowDays = 14
 
 // DefaultDurationMinutes is used when a timed series forgot its duration.

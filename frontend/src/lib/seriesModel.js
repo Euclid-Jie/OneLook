@@ -1,5 +1,5 @@
 // Series dialog model: draft ⇄ SeriesRequest, rule-change detection and the
-// confirm gate for destroyed overrides/skips (PLAN 4.5 / 8.2).
+// confirm gate for destroyed overrides/skips.
 
 import { buildRRule, parseRRule, parseDate, weekdayCode } from './rrulePresets.js'
 import { toDateKey } from './weekView.js'

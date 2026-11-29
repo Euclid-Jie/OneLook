@@ -51,7 +51,7 @@ func TestExternalDetailMapsLocationAndNotes(t *testing.T) {
 	startMS, endMS := start.UnixMilli(), end.UnixMilli()
 
 	ctx := context.Background()
-	// GetOccurrences only shows SELECTED read-only calendars (PLAN 6.3), so the
+	// GetOccurrences only shows SELECTED read-only calendars, so the
 	// fixture registers the calendar like a discovery run would.
 	if err := app.st.UpsertCalendar(ctx, store.Calendar{
 		ID: "cal-wecom", Source: store.SourceWeCom,

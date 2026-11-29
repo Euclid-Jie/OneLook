@@ -3,7 +3,7 @@ import { computed } from 'vue'
 
 import { SKIPPED_EMPTY_TEXT, SKIPPED_PANEL_TITLE, skippedRows } from '../lib/skippedModel.js'
 
-// "已跳过" panel (PLAN 4.4).
+// "已跳过" panel.
 //
 // The week grid hides skipped occurrences, so this floating list is the only
 // place where "恢复本次" is reachable. Rows are rendered from

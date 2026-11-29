@@ -10,7 +10,7 @@ import (
 // zoneRegistry maps TZID to the observances declared by an embedded VTIMEZONE.
 //
 // WeCom publishes TZID=TZ08 with a VTIMEZONE block; there is no such IANA zone,
-// so the offset MUST come from the embedded block (PLAN 6.1).
+// so the offset MUST come from the embedded block.
 type zoneRegistry map[string][]observance
 
 type observance struct {

@@ -50,10 +50,6 @@ export function GetSyncStatus() {
   return window['go']['main']['App']['GetSyncStatus']();
 }
 
-export function ImportSPRules() {
-  return window['go']['main']['App']['ImportSPRules']();
-}
-
 export function ListProjects() {
   return window['go']['main']['App']['ListProjects']();
 }

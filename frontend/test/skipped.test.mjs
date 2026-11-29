@@ -1,4 +1,4 @@
-// AC-2: the "已跳过" entry (PLAN 4.4).
+// The "已跳过" entry.
 //
 // Two halves:
 //  1. the pure model renders the reason ("手动跳过" / "手机删除" + time) and the

@@ -6,7 +6,7 @@ import FullCalendar from '@fullcalendar/vue3'
 import { buildCalendarOptions } from '../lib/calendarOptions.js'
 import { dayLoads, scrollTimeFor, weekRangeMs } from '../lib/weekView.js'
 
-// Week grid built on FullCalendar v6 (timegrid + interaction), PLAN 8.1.
+// Week grid built on FullCalendar v6 (timegrid + interaction).
 const props = defineProps({
   occurrences: { type: Array, default: () => [] },
   // calendarColors is { calendarId: swatch }: external events wear the colour

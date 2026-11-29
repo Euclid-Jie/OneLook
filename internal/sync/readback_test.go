@@ -66,7 +66,7 @@ func (f *readbackFixture) rowOf(t *testing.T, slot string) store.Occurrence {
 	return occurrenceBySlot(t, f.st, f.series.ID, slot)
 }
 
-// TestPhoneDeletion is AC-6's positive path: a resource the phone deleted is only
+// TestPhoneDeletion is the positive path: a resource the phone deleted is only
 // marked after the grace window, two consecutive complete enumerations without
 // it, and a 404 confirmation — and it is never rebuilt afterwards.
 func TestPhoneDeletion(t *testing.T) {
@@ -190,7 +190,7 @@ func mustCandidates(t *testing.T, st *store.Store) []store.Occurrence {
 	return rows
 }
 
-// TestReadbackRace covers the conservative half of AC-6: an error between two
+// TestReadbackRace covers the conservative half: an error between two
 // missing enumerations restarts the observation, a young PUT is never judged, an
 // etag change is LWW bookkeeping only, and a probe that finds the resource keeps
 // it alive.
@@ -368,7 +368,7 @@ func TestReadbackRace(t *testing.T) {
 	})
 }
 
-// TestRestoreSameUID is AC-1's recovery half: restoring a phone-deleted row PUTs
+// TestRestoreSameUID is the recovery half: restoring a phone-deleted row PUTs
 // the SAME UID without a stale If-Match, and the read-back stops treating it as
 // missing.
 func TestRestoreSameUID(t *testing.T) {
@@ -473,7 +473,7 @@ func TestRestoreSameUID(t *testing.T) {
 	}
 }
 
-// TestReadbackMatrix is AC-9's transport half: every broken/hostile answer to the
+// TestReadbackMatrix is the transport half: every broken/hostile answer to the
 // read-back leaves the deletion state alone.
 func TestReadbackMatrix(t *testing.T) {
 	ctx := context.Background()

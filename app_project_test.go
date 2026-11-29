@@ -52,7 +52,7 @@ const seriesBody = `"notes":"", "category":"", "rrule":"FREQ=WEEKLY;BYDAY=TU",` 
 	`"startDate":"2026-11-17", "defaultTime":"", "durationMinutes":0, "allDay":true,` +
 	`"timezone":"Asia/Shanghai"`
 
-// TestProjectAssignmentSemantics is AC-P3's core rule:
+// TestProjectAssignmentSemantics is the core project rule:
 //
 //	create:      absent/null → 未分组, ""  → 未分组, unknown → error, no partial write
 //	update:      absent/null → keep,     ""  → clear,   unknown → error, no partial write
@@ -240,7 +240,7 @@ func TestProjectAssignmentSemantics(t *testing.T) {
 	}
 }
 
-// TestProjectCompatibility is AC-P3's compatibility half: GetOccurrences keeps
+// TestProjectCompatibility is the compatibility half: GetOccurrences keeps
 // its signature and every pre-existing field, external events keep no project,
 // and the skipped list keeps working. The project id is additive only.
 func TestProjectCompatibility(t *testing.T) {
@@ -385,52 +385,7 @@ func TestProjectCompatibility(t *testing.T) {
 	}
 }
 
-// TestProjectImport is AC-P3's import rule: ImportSPRules never creates or
-// guesses a project, and the imported series stay 未分组.
-func TestProjectImport(t *testing.T) {
-	app := newBindingTestApp(t)
-	app.nowFn = importNow
-	ctx := context.Background()
-
-	// An existing project must not attract the import.
-	existing := mustProject(t, app, "净值")
-
-	result, err := app.ImportSPRules()
-	if err != nil {
-		t.Fatalf("ImportSPRules: %v", err)
-	}
-	if result.Created != 3 {
-		t.Fatalf("import = %+v; want 3 created", result)
-	}
-	projects, err := app.ListProjects()
-	if err != nil {
-		t.Fatalf("ListProjects: %v", err)
-	}
-	// Only the project created above plus the 未分组 bucket.
-	if len(projects) != 2 {
-		t.Fatalf("projects after import = %+v; the import must not create projects", projects)
-	}
-	if projects[1].SeriesCount != 3 {
-		t.Fatalf("未分组 count = %d; want 3 imported series", projects[1].SeriesCount)
-	}
-	if projects[0].ID != existing.ID || projects[0].SeriesCount != 0 {
-		t.Fatalf("existing project = %+v; want 0 series", projects[0])
-	}
-	series, err := app.st.ListSeries(ctx)
-	if err != nil {
-		t.Fatalf("ListSeries: %v", err)
-	}
-	for _, s := range series {
-		if s.ProjectID != "" {
-			t.Fatalf("imported series %q was put into project %q", s.Title, s.ProjectID)
-		}
-		if s.Category != "" {
-			t.Fatalf("imported series %q has category %q; the import must not guess one", s.Title, s.Category)
-		}
-	}
-}
-
-// TestProjectBoundaries is AC-P5 on the Go side: empty/blank/unknown input is
+// TestProjectBoundaries covers the Go side: empty/blank/unknown input is
 // rejected explicitly, duplicate names are allowed (documented), a project
 // delete only unbinds, and a malformed project view request never deletes data.
 func TestProjectBoundaries(t *testing.T) {

@@ -36,7 +36,7 @@ const (
 	pngThreshold = 64
 )
 
-// Palette mirrors the tray states (PLAN 8.4).
+// Palette mirrors the tray states.
 type Palette struct {
 	Background color.NRGBA
 	Foreground color.NRGBA
@@ -51,7 +51,7 @@ var (
 
 // ---------------------------------------------------------------- tray states
 
-// State selects one of the three tray icons (PLAN 8.4). The runtime icon is a
+// State selects one of the three tray icons. The runtime icon is a
 // multi-size ICO rasterised from onelook-icon.svg by tools/icongen; the
 // procedural palette icon below stays as the fallback.
 type State int

@@ -1,4 +1,4 @@
-// Recurrence presets of PLAN 8.2 → RFC 5545 RRULE.
+// Recurrence presets → RFC 5545 RRULE.
 //
 // The mapping is the contract the backend stores (internal/recurrence feeds it
 // to rrule-go), so it is pure and table-driven-tested:
@@ -24,7 +24,7 @@ export const WEEKDAYS = [
 
 export const WEEKDAY_CODES = WEEKDAYS.map((d) => d.code)
 
-// The six presets of PLAN 8.2 (order matters for the UI).
+// The six presets (order matters for the UI).
 export const PRESETS = [
   { id: 'daily', label: '每天' },
   { id: 'weekly', label: '每周' },
@@ -34,7 +34,7 @@ export const PRESETS = [
   { id: 'weekdays', label: '工作日（周一至周五）' },
 ]
 
-// A one-off plan stores an empty RRULE (PLAN 4.7); it is not one of the six.
+// A one-off plan stores an empty RRULE; it is not one of the six.
 export const ONE_OFF = { id: 'none', label: '不重复（一次性）' }
 
 export const PRESET_OPTIONS = [ONE_OFF, ...PRESETS]

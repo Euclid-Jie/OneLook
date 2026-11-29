@@ -1,4 +1,4 @@
-// AC-11 (part 1): FullCalendar contract.
+// FullCalendar contract.
 //
 // The week grid is driven by src/lib/calendarOptions.js, so the plugin
 // registration, the editable rules and the drop → binding mapping can be
@@ -83,7 +83,7 @@ test('week view is a 7-column timegrid with an all-day row', () => {
   const options = buildCalendarOptions()
   assert.equal(options.initialView, CALENDAR_VIEW)
   assert.equal(options.initialView, 'timeGridWeek')
-  assert.equal(options.firstDay, 1) // Monday, like PLAN 8.1
+  assert.equal(options.firstDay, 1) // Monday first
   assert.equal(options.allDaySlot, true)
   assert.equal(options.headerToolbar, false)
   assert.equal(options.slotDuration, '00:30:00')

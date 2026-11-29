@@ -1,6 +1,6 @@
 // Package ics parses and generates the iCalendar fragments OneLook needs.
 //
-// Scope (PLAN 3/5.2/6.1):
+// Scope:
 //   - read: VEVENT masters with DTSTART / DTEND / DURATION, all-day DATE values,
 //     UTC "Z" values and TZID values resolved through an embedded VTIMEZONE
 //     (WeCom uses the non-standard TZID=TZ08). RRULE strings are passed through

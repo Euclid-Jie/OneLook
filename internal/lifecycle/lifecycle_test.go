@@ -9,7 +9,7 @@ import (
 
 func TestSingleInstanceLockID(t *testing.T) {
 	if SingleInstanceID != "onelook-single-instance" {
-		t.Fatalf("SingleInstanceID = %q; PLAN 2 requires onelook-single-instance", SingleInstanceID)
+		t.Fatalf("SingleInstanceID = %q; requires onelook-single-instance", SingleInstanceID)
 	}
 	if AppName != "OneLook" {
 		t.Fatalf("AppName = %q; the artifact is OneLook.exe", AppName)

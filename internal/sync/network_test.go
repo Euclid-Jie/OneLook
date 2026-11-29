@@ -48,7 +48,7 @@ func (b *putBlocker) wait() {
 
 // mockCalDAV is a minimal in-memory CalDAV server: enough for discovery,
 // calendar-query REPORTs, PUT and DELETE, plus a request log for the boundary
-// assertions (PLAN 7 idempotency / PLAN 9.3 regression checks).
+// assertions.
 type mockCalDAV struct {
 	t   *testing.T
 	srv *httptest.Server
@@ -68,7 +68,7 @@ type mockCalDAV struct {
 	reportBodies   map[string]string // calendar path -> forced raw body
 	getStatus      int               // non-zero forces that HTTP status on GET
 
-	// Depth:1 collection-listing knobs (Phase 2 read-back, PLAN 5.4).
+	// Depth:1 collection-listing knobs.
 	listStatus    int           // non-zero forces that HTTP status
 	listBody      string        // non-empty forces this raw body (malformed/truncated)
 	listOmitETags bool          // responses carry hrefs but no getetag
@@ -182,7 +182,7 @@ func (m *mockCalDAV) servePropfind(w http.ResponseWriter, req *http.Request) {
 		writeXML(w, http.StatusMultiStatus, mockHomeSetDoc)
 	case depth == "1":
 		// A calendar collection listing: href + getetag only, exactly what the
-		// Phase 2 read-back asks for.
+		// read-back asks for.
 		m.serveCollectionList(w, req)
 	default:
 		m.mu.Lock()
@@ -542,7 +542,7 @@ func newSyncEngine(t *testing.T, st *store.Store, mock *mockCalDAV, writePath st
 		},
 		ProviderURL: func(_ context.Context, source caldav.Source) (string, error) {
 			if source == caldav.SourceWeCom {
-				// WeCom enumerates its fixed entry point (PLAN 6.1).
+				// WeCom enumerates its fixed entry point.
 				return mock.URL() + "/calendar/", nil
 			}
 			return mock.URL(), nil
@@ -610,9 +610,9 @@ func uniqueUIDs(resources map[string]string) map[string]string {
 	return out
 }
 
-// ------------------------------------------------------------------- AC-5
+// --------------------------------------------------------------- idempotency
 
-// TestThreeSyncsIdempotentNetwork is AC-5: three real rounds against an
+// TestThreeSyncsIdempotentNetwork is the idempotency case: three real rounds against an
 // httptest CalDAV server. The first round writes the two expanded all-day
 // events, the second and third send nothing, and a single title change updates
 // exactly one existing resource.
@@ -740,7 +740,7 @@ func TestThreeSyncsIdempotentNetwork(t *testing.T) {
 
 	// ---- negative assertion: the fingerprint short-circuit is load-bearing
 	//
-	// A series save marks the window dirty even when nothing changed (PLAN 4.5).
+	// A series save marks the window dirty even when nothing changed.
 	// The short-circuit turns those rows back into no-ops; with it disabled the
 	// very same scenario re-PUTs every occurrence, so the "no extra PUT"
 	// assertion above cannot pass by accident.
@@ -752,7 +752,7 @@ func TestThreeSyncsIdempotentNetwork(t *testing.T) {
 		}
 		if withoutShortCircuit == 0 {
 			t.Fatal("with the fingerprint short-circuit disabled the touched window must re-PUT; " +
-				"otherwise the AC-5 'no extra PUT' assertion proves nothing")
+				"otherwise the 'no extra PUT' assertion proves nothing")
 		}
 	})
 }
@@ -797,7 +797,7 @@ func keysOf(m map[string]string) []string {
 	return out
 }
 
-// ------------------------------------------------------------------ AC-5b
+// ------------------------------------------------------- idempotency (negative)
 
 func TestSkipDeletesRemote(t *testing.T) {
 	ctx := context.Background()
@@ -982,7 +982,7 @@ func TestPendingDeleteRetry(t *testing.T) {
 	})
 }
 
-// ------------------------------------------------------------------- AC-6
+// --------------------------------------------------------------- phone deletion
 
 func TestReadOnlySources(t *testing.T) {
 	ctx := context.Background()
@@ -1004,7 +1004,7 @@ func TestReadOnlySources(t *testing.T) {
 		registerCalendar(t, st, store.SourceWeCom, wecomURL, "企微日历", true, false)
 		registerCalendar(t, st, store.SourceICloud, workURL, "work", true, false)
 		write := registerCalendar(t, st, store.SourceICloud, spSyncURL, "Sp Sync", false, true)
-		// A legacy SP event lives in the write calendar: Phase 2 must ignore it.
+		// A legacy SP event lives in the write calendar: the read-back must ignore it.
 		const spPath = "/123/calendars/sp-sync/sp-update-nav-20261201.ics"
 		mock.mu.Lock()
 		mock.resources[spPath] = allDayICS("sp-update-nav-20261201", "更新净值", "20261201")
@@ -1180,7 +1180,7 @@ func TestReadOnlySources(t *testing.T) {
 	})
 }
 
-// ------------------------------------------------------------------- AC-7
+// --------------------------------------------------------------- error boundary
 
 // TestAuthFailureRedacted proves a 401 on the new network paths (sync round,
 // LoadCalendars, TestConnection) never puts a password into a log line or the
@@ -1310,7 +1310,7 @@ func assertStoreFreeOfSecret(t *testing.T, st *store.Store, sentinel string) {
 // TestConflictKeepsDirtyAndDoesNotLoop covers the 412 rule: the write client
 // probes the single href once and retries once; a second conflict keeps dirty=1
 // and records the error instead of looping. The only other read of the write
-// calendar is the per-round Depth:1 href/getetag enumeration used by Phase 2
+// calendar is the per-round Depth:1 href/getetag enumeration used by the
 // deletion read-back; no REPORT and no calendar-data.
 func TestConflictKeepsDirtyAndDoesNotLoop(t *testing.T) {
 	ctx := context.Background()

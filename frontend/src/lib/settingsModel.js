@@ -1,4 +1,4 @@
-// Settings page model (PLAN 8.3).
+// Settings page model.
 //
 // The password rule is the important part: GetSettings never carries a stored
 // password, and an empty password input means "keep the stored one", so the
@@ -29,30 +29,6 @@ export const THEMES = [
 
 // PASSWORD_FIELDS are write-only: they are never prefilled from GetSettings.
 export const PASSWORD_FIELDS = ['wecomPassword', 'icloudPassword']
-
-// --------------------------------------------------------------- SP migration
-//
-// ImportSPRules is a one-shot, fixed migration (PLAN 10): the three SP rules,
-// no history. The dialog asks for a second confirmation first and then renders
-// the created/skipped counters — a repeated click answers 0/3, which is a
-// normal answer, not an error.
-export const SP_IMPORT_RULES = [
-  { title: '更新净值', cadence: '每周二' },
-  { title: '更新代销材料', cadence: '每周二' },
-  { title: '后维月报 图片', cadence: '每月第一个周三' },
-]
-
-export const SP_IMPORT_CONFIRM_TEXT =
-  '只导入固定 3 条循环规则（更新净值 / 更新代销材料 / 后维月报 图片），不导入历史已完成任务；已存在的规则不会覆盖。'
-
-export const SP_IMPORT_ACTION_LABEL = '导入 SP 三条规则'
-
-// spImportSummary renders the ImportResult counters, e.g. "新建 3 条，已存在 0 条".
-export function spImportSummary(result) {
-  const created = Math.max(0, Number(result?.created) || 0)
-  const skipped = Math.max(0, Number(result?.skipped) || 0)
-  return `新建 ${created} 条，已存在 ${skipped} 条`
-}
 
 // toForm maps a GetSettings payload to the form state.
 export function toForm(settings) {

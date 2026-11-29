@@ -1,4 +1,4 @@
-// "已跳过" list model (PLAN 4.4).
+// "已跳过" list model.
 //
 // The week grid keeps hiding skipped occurrences (GetOccurrences contract), so
 // RestoreOccurrence is only reachable through this list. Every row comes from
@@ -6,7 +6,7 @@
 // though it never appears in the week view.
 //
 // The reason matters: "手动跳过" is a local decision, "手机删除" is a confirmed
-// phone-side deletion (PLAN 5.4) and carries the detection timestamp.
+// phone-side deletion and carries the detection timestamp.
 
 import { UNGROUPED_LABEL } from './projectModel.js'
 import { formatTime, toDateKey } from './weekView.js'

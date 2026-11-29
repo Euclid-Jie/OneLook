@@ -1,7 +1,7 @@
 // Package secret stores CalDAV passwords outside the database and provides the
 // redaction helpers used everywhere a password could leak into a log line.
 //
-// Rules (PLAN 2 / 12):
+// Rules:
 //   - passwords never land in SQLite, the JSON export or any log;
 //   - errors are redacted before they are shown or logged;
 //   - the Store interface is injectable so tests never touch real credentials.

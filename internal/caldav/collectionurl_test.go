@@ -99,7 +99,7 @@ func TestCollectionURLNormalization(t *testing.T) {
 	}
 }
 
-// TestCollectionURLRequests is AC-S1: the server really receives the REPORT and
+// TestCollectionURLRequests: the server really receives the REPORT and
 // the Depth:1 PROPFIND with a trailing slash, and the resource GET is left alone.
 func TestCollectionURLRequests(t *testing.T) {
 	ctx := context.Background()
@@ -317,7 +317,7 @@ func TestCollectionURLErrorIsStructured(t *testing.T) {
 	}
 }
 
-// TestErrorMatrixCollectionReadDenied is the caldav half of AC-S3: the grading
+// TestErrorMatrixCollectionReadDenied is the caldav half of the error matrix: the grading
 // predicate must accept exactly the collection-REPORT 400/403/404 case, decided
 // from the structured error (never from a message).
 func TestErrorMatrixCollectionReadDenied(t *testing.T) {

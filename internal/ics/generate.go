@@ -29,7 +29,7 @@ type BuildInput struct {
 // Build renders a single-VEVENT VCALENDAR body for one occurrence.
 //
 // It never emits RRULE, EXDATE or RECURRENCE-ID: recurrence lives in the local
-// store and iCloud only ever sees expanded instances (PLAN 1 / 5.2).
+// store and iCloud only ever sees expanded instances.
 func Build(in BuildInput) (string, error) {
 	uid := strings.TrimSpace(in.UID)
 	if uid == "" {
@@ -118,7 +118,7 @@ func Build(in BuildInput) (string, error) {
 }
 
 // Fingerprint hashes an ICS body ignoring DTSTAMP and LAST-MODIFIED, so an
-// unchanged occurrence is not PUT again (PLAN 5.3).
+// unchanged occurrence is not PUT again.
 func Fingerprint(body string) string {
 	cleaned := StripVolatileLines(body)
 	sum := sha256.Sum256([]byte(cleaned))

@@ -21,8 +21,8 @@ const (
 	SourceICloud Source = "icloud"
 )
 
-// WeComCalendarEntry is the only WeCom CalDAV entry point that works
-// (PLAN 6.1). Discovery must not guess any other path.
+// WeComCalendarEntry is the only WeCom CalDAV entry point that works.
+// Discovery must not guess any other path.
 const WeComCalendarEntry = "https://caldav.wecom.work/calendar/"
 
 // WriteCalendarName is the iCloud calendar OneLook is allowed to write.
@@ -45,7 +45,7 @@ type RawEvent struct {
 }
 
 // ReadClient is the read-only CalDAV client. It exposes no write method at all:
-// WeCom and non-write iCloud calendars must never receive PUT/DELETE (PLAN 6.1).
+// WeCom and non-write iCloud calendars must never receive PUT/DELETE.
 type ReadClient struct {
 	doer   *httpDoer
 	base   *url.URL
@@ -85,7 +85,7 @@ func NewReadClient(source Source, baseURL string, creds Credentials, opts ...Opt
 // Source reports the provider this client was built for.
 func (c *ReadClient) Source() Source { return c.source }
 
-// Discover runs the PLAN 6.0 discovery flow for the client's provider.
+// Discover runs the discovery flow for the client's provider.
 func (c *ReadClient) Discover(ctx context.Context) ([]Calendar, error) {
 	if c.source == SourceWeCom {
 		// WeCom has no usable well-known/principal chain: PROPFIND the fixed

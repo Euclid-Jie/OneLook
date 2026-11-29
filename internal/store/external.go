@@ -74,7 +74,7 @@ func UpsertCalendarTx(tx *sql.Tx, c Calendar) error {
 }
 
 // SetCalendarSelection replaces which calendars are read / written.
-// Only one iCloud calendar may hold is_write = 1 (PLAN 6.0).
+// Only one iCloud calendar may hold is_write = 1.
 func (s *Store) SetCalendarSelection(ctx context.Context, readIDs []string, writeID string) error {
 	return s.WithTx(ctx, func(tx *sql.Tx) error {
 		if _, err := tx.Exec(`UPDATE calendars SET is_read = 0, is_write = 0`); err != nil {
@@ -195,7 +195,7 @@ func (s *Store) SetCalendarColor(ctx context.Context, calendarID, color string) 
 // --------------------------------------------------------- external_events
 
 // ExternalEvent is a cached read-only calendar event (master row only:
-// RRULE expansion happens in memory, PLAN 6.2).
+// RRULE expansion happens in memory).
 type ExternalEvent struct {
 	ID           int64
 	CalendarID   string
@@ -276,9 +276,8 @@ const selectedExternalEventsSQL = `SELECT e.id, e.calendar_id, e.uid, e.recurren
 // ListExternalEvents returns the cached events of SELECTED read-only calendars.
 //
 // One JOIN filters against the calendars table, so unticking a calendar hides its
-// cached events immediately: no sync round is needed and no cache row is touched
-// (PLAN 6.3 "缓存保留，勾选只影响展示"). The write calendar is never a display
-// source (PLAN 1: OneLook does not read Sp Sync as an event feed).
+// cached events immediately: no sync round is needed and no cache row is touched.
+// The write calendar is never a display source.
 func (s *Store) ListExternalEvents(ctx context.Context, startMS, endMS int64) ([]ExternalEvent, error) {
 	rows, err := s.db.QueryContext(ctx, selectedExternalEventsSQL, endMS, startMS)
 	if err != nil {
@@ -379,7 +378,7 @@ type PendingDelete struct {
 	CreatedAt  int64
 }
 
-// MaxDeleteRetries is where a queued delete is dropped (PLAN 3).
+// MaxDeleteRetries is where a queued delete is dropped.
 const MaxDeleteRetries = 5
 
 // AddPendingDeleteTx queues a remote delete.
@@ -497,7 +496,7 @@ func (s *Store) GetSyncState(ctx context.Context, calendarID string) (SyncState,
 
 // ------------------------------------------------------------------- export
 
-// Export is the JSON backup shape (PLAN 12: backup/export must exist).
+// Export is the JSON backup shape.
 // It never contains secrets: passwords live in internal/secret only.
 type Export struct {
 	ExportedAt  int64             `json:"exportedAt"`

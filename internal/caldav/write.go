@@ -13,7 +13,7 @@ import (
 const WriteUIDPrefix = "onelook-"
 
 // ForbiddenUIDPrefix is the legacy SP plugin namespace. OneLook never touches
-// those events (PLAN 9.3 / 10).
+// those events.
 const ForbiddenUIDPrefix = "sp-"
 
 // PutResult reports what the write client did.
@@ -27,15 +27,15 @@ type PutResult struct {
 
 // WriteClient writes expanded occurrences into the single configured iCloud
 // calendar. It is a physically separate type from ReadClient so a read path can
-// never accidentally write (PLAN 1/6.1).
+// never accidentally write.
 type WriteClient struct {
 	doer     *httpDoer
 	calendar *url.URL
 }
 
 // allowedWriteMethods is the complete verb set of the write path. REPORT is
-// deliberately absent: Phase 2 reads the write calendar back through PROPFIND
-// Depth:1 (href + getetag only) and never requests calendar-data (PLAN 5.4).
+// deliberately absent: the write calendar is read back through PROPFIND
+// Depth:1 (href + getetag only) and never requests calendar-data.
 // PROPFIND also serves the single-resource etag probe after a 412 and the 404
 // confirmation of a suspected phone deletion.
 var allowedWriteMethods = map[string]bool{
@@ -92,8 +92,8 @@ func (w *WriteClient) calendarPrefix() string {
 	return strings.TrimRight(w.calendar.String(), "/") + "/"
 }
 
-// Href builds the resource URL of one occurrence (PLAN 5.2: <uid>.ics under the
-// write calendar).
+// Href builds the resource URL of one occurrence: <uid>.ics under the write
+// calendar.
 func (w *WriteClient) Href(uid string) (string, error) {
 	if err := validateWriteUID(uid); err != nil {
 		return "", err
@@ -192,8 +192,8 @@ func (w *WriteClient) deleteOnce(ctx context.Context, href, etag string) error {
 
 // ProbeETag reads getetag of ONE resource with PROPFIND Depth:0.
 //
-// It also serves the 404 confirmation of the Phase 2 read-back (PLAN 5.4 rule
-// 3); its result must never be turned into display data.
+// It also serves the 404 confirmation of the read-back (rule 3); its result
+// must never be turned into display data.
 func (w *WriteClient) ProbeETag(ctx context.Context, href string) (string, error) {
 	if err := w.validateHref(href); err != nil {
 		return "", err
@@ -224,7 +224,7 @@ func (w *WriteClient) ProbeETag(ctx context.Context, href string) (string, error
 
 // -------------------------------------------------- read-back of the write path
 
-// ResourceETag is one resource the write calendar listed (PLAN 5.4).
+// ResourceETag is one resource the write calendar listed.
 // It carries no calendar-data: only the href and the getetag property.
 type ResourceETag struct {
 	Href string
@@ -232,7 +232,7 @@ type ResourceETag struct {
 }
 
 // ResourceETags enumerates the write calendar with ONE PROPFIND Depth:1 that
-// asks for getetag only (never calendar-data, PLAN 5.4).
+// asks for getetag only.
 //
 // The result is the raw presence list of the calendar; deciding what a missing
 // resource means is the caller's job (internal/sync/readback.go).

@@ -8,7 +8,7 @@ import (
 )
 
 // TestMigrationRollbackOnFailure proves that a failing migration leaves BOTH
-// the schema and schema_version untouched. It reproduces the AC-5 scenario: the
+// the schema and schema_version untouched. It reproduces the upgrade scenario: the
 // FIRST ALTER of migration 2 applies, the SECOND one fails, and the whole step
 // must roll back to version 1 with neither column and data untouched.
 func TestMigrationRollbackOnFailure(t *testing.T) {
@@ -100,7 +100,7 @@ func TestMigrationRollbackOnFailure(t *testing.T) {
 	}
 }
 
-// TestMigrationV2AddsColumnsAndKeepsData is the AC-5 upgrade path: a version 1
+// TestMigrationV2AddsColumnsAndKeepsData is the upgrade path: a version 1
 // database with real rows upgrades to version 2, gains both columns, and every
 // existing occurrence keeps phone_deleted_at NULL.
 func TestMigrationV2AddsColumnsAndKeepsData(t *testing.T) {

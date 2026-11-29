@@ -107,9 +107,9 @@ const propfindCalendarsBody = `<?xml version="1.0" encoding="utf-8"?>
 
 // propfindETagBody is the only property set OneLook ever asks the write
 // calendar for: getetag. It is used with Depth:0 (single-resource probe after a
-// 412 / 404 confirmation) and with Depth:1 (Phase 2 read-back enumeration).
+// 412 / 404 confirmation) and with Depth:1 (read-back enumeration).
 // calendar-data is deliberately absent, so no event body can enter the process
-// from Sp Sync (PLAN 5.4).
+// from Sp Sync.
 const propfindETagBody = `<?xml version="1.0" encoding="utf-8"?>
 <d:propfind xmlns:d="DAV:"><d:prop><d:getetag/></d:prop></d:propfind>`
 

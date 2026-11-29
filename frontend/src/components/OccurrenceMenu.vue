@@ -3,7 +3,7 @@ import { computed } from 'vue'
 
 import { menuItemsFor } from '../lib/calendarModel.js'
 
-// Five-item menu of a local occurrence (PLAN 8.1).
+// Five-item menu of a local occurrence.
 const props = defineProps({
   occurrence: { type: Object, required: true },
   x: { type: Number, default: 0 },

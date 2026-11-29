@@ -36,7 +36,7 @@ var (
 // has no registered calendars row yet.
 const WriteStateID = "icloud:write"
 
-// DefaultReadWindowWeeks is the ±weeks window of the external cache (PLAN 6.1).
+// DefaultReadWindowWeeks is the ±weeks window of the external cache.
 const DefaultReadWindowWeeks = 4
 
 // CalendarResult is the outcome of one read-only calendar refresh.
@@ -46,7 +46,7 @@ type CalendarResult struct {
 	DisplayName string
 	Events      int
 	// Err is the redacted failure of this calendar; a failure keeps the
-	// previous cache and never aborts the round (PLAN 7 step 1).
+	// previous cache and never aborts the round.
 	Err error
 	// Warning is set when the calendar was skipped this round without being a
 	// failure, keeping the previous cache on screen and recording no calendar
@@ -58,7 +58,7 @@ type CalendarResult struct {
 	Warning string
 }
 
-// SyncResult summarises one full round (PLAN 7).
+// SyncResult summarises one full round.
 type SyncResult struct {
 	StartedAt  time.Time
 	FinishedAt time.Time
@@ -71,7 +71,7 @@ type SyncResult struct {
 
 	Materialized       map[string]recurrence.Result
 	OccurrencesChanged bool
-	// Readback is the PLAN 5.4 pass over the write calendar.
+	// Readback is the read-back pass over the write calendar.
 	Readback         ReadbackResult
 	Planned          int
 	Pushed           int
@@ -83,7 +83,7 @@ type SyncResult struct {
 	WriteCalendarMissing bool
 }
 
-// SyncOnce runs one complete synchronisation round (PLAN 7):
+// SyncOnce runs one complete synchronisation round:
 //
 //  1. read every selected read-only calendar and commit each of them
 //     atomically (a failure keeps that calendar's previous cache),
@@ -174,7 +174,7 @@ func (e *Engine) SyncOnce(ctx context.Context) (SyncResult, error) {
 		}
 	}
 
-	// ---- step 1b: read back the write calendar (PLAN 5.4) -----------------
+	// ---- step 1b: read back the write calendar -----------------
 	//
 	// One full enumeration per round, href + getetag only, BEFORE Prepare so a
 	// phone-side deletion is visible to the same round that materializes. A
@@ -359,7 +359,7 @@ func (e *Engine) parkFailedDelete(ctx context.Context, intent Intent, res *SyncR
 // ------------------------------------------------------- external calendars
 
 // readableCalendars returns the registrations the round may read: selected
-// read-only calendars. The write calendar is never read back in Phase 1.
+// read-only calendars. The write calendar is not a display source.
 func (e *Engine) readableCalendars(ctx context.Context) ([]store.Calendar, error) {
 	all, err := e.Store.ListCalendars(ctx)
 	if err != nil {
@@ -520,7 +520,7 @@ func providerLabel(source string) string {
 
 // parseRawEvents turns fetched ICS resources into cache rows. A resource that
 // cannot be parsed fails the whole calendar, because a partial keep+prune would
-// silently drop events (PLAN 7 "完整获取+解析").
+// silently drop events.
 func parseRawEvents(raws []caldav.RawEvent, cal store.Calendar) ([]store.ExternalEvent, error) {
 	loc, err := recurrence.LocFor(store.DefaultTimezone)
 	if err != nil {
@@ -554,7 +554,7 @@ func parseRawEvents(raws []caldav.RawEvent, cal store.Calendar) ([]store.Externa
 	return out, nil
 }
 
-// readWindow is the ±ReadWindowWeeks window of the external cache (PLAN 6.1).
+// readWindow is the ±ReadWindowWeeks window of the external cache.
 func (e *Engine) readWindow() (time.Time, time.Time) {
 	weeks := DefaultReadWindowWeeks
 	if e.ReadWindowWeeks != nil {

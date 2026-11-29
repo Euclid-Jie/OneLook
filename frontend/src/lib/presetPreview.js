@@ -1,4 +1,4 @@
-// Preview the next N slots of a draft rule (PLAN 8.2 "预览接下来 3 次").
+// Preview the next N slots of a draft rule.
 //
 // The backend returns the authoritative preview for a stored series
 // (SeriesView.preview); this module only covers the draft being edited, so the

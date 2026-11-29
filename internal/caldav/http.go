@@ -86,7 +86,7 @@ func newClientConfig(opts []Option) clientConfig {
 const maxBodyBytes = 8 << 20
 
 // allowedReadMethods is the complete set of verbs the read path may use.
-// Anything else is a boundary violation (PLAN 1: never write WeCom, never write
+// Anything else is a boundary violation (never write WeCom, never write
 // read-only iCloud calendars).
 // DAV verbs are not part of net/http's method constants.
 const (

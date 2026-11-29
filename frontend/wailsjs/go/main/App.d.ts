@@ -26,8 +26,6 @@ export function GetStartupError():Promise<string>;
 
 export function GetSyncStatus():Promise<main.SyncStatus>;
 
-export function ImportSPRules():Promise<main.ImportResult>;
-
 export function ListProjects():Promise<Array<main.ProjectView>>;
 
 export function ListSeries():Promise<Array<main.SeriesSummary>>;

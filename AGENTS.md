@@ -1,6 +1,6 @@
 # OneLook — 开发与交付须知
 
-Windows 托盘日程软件：Go + Wails v2 + Vue 3 + FullCalendar。需求背景见 `PLAN.md`（历史文档，不再更新），当前能力与限制见 `README.md`。
+Windows 托盘日程软件：Go + Wails v2 + Vue 3 + FullCalendar。当前能力与限制见 `README.md`；仓库只维护现状文档，不再保留计划/开发过程文档。
 
 ## 交付规则（必读）
 
@@ -18,6 +18,7 @@ Windows 托盘日程软件：Go + Wails v2 + Vue 3 + FullCalendar。需求背景
 - 日历颜色：服务器颜色 + `calendars.color_override`（手动优先）；缺色时前端按 id 取稳定回退色。
 - 腾讯会议跳转只允许 `wemeet://page/inmeeting` 与 `meeting.tencent.com/dm|j`；Go 侧重建并校验 URL 后再交给 `ShellExecuteW`，不要把原文拼进命令行。
 - 拖拽规则：全天 → 时间格固定 30 分钟；时间格 → 全天占一整天。
+- 时间重叠：`slotEventOverlap: false`，日程并排分栏不叠压；窄栏由 `.ol-chip` 的 container query 降级显示。
 - 同步性能：日历读取/回读/企业微信 GET 并行；`external_events.href + etag` 用于增量复用，不要退回“每轮全量 GET”。
 
 ## 目录速查

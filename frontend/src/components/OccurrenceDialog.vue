@@ -3,7 +3,7 @@ import { computed, reactive, watch } from 'vue'
 
 import { formatTime, toDateKey } from '../lib/weekView.js'
 
-// "编辑本次": move / resize / all-day one occurrence (PLAN 4.3, 4.4, 8.1).
+// "编辑本次": move / resize / all-day one occurrence.
 const props = defineProps({
   occurrence: { type: Object, required: true },
 })

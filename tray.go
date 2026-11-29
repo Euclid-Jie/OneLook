@@ -8,7 +8,7 @@ import (
 )
 
 // trayController owns the tray menu. The systray message loop itself is started
-// in main.go on a runtime.LockOSThread goroutine (PLAN 2).
+// in main.go on a runtime.LockOSThread goroutine.
 type trayController struct {
 	app *App
 }
@@ -49,7 +49,7 @@ func (t *trayController) onReady() {
 // onExit is called when the tray loop ends.
 func (t *trayController) onExit() {}
 
-// SetState repaints the tray icon for idle / syncing / error (PLAN 8.4).
+// SetState repaints the tray icon for idle / syncing / error.
 func (t *trayController) SetState(state lifecycle.TrayState) {
 	switch state {
 	case lifecycle.TraySyncing:

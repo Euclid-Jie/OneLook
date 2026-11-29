@@ -1,4 +1,4 @@
-// AC-13 (frontend half) / AC-11 (settings page): the password fields are
+// The password fields are
 // write-only and an untouched field is never sent back.
 //
 // The Go side proves the sentinel never reaches SQLite/logs; these tests prove
@@ -84,7 +84,7 @@ test('numbers are clamped to the ranges the backend accepts', () => {
   assert.equal(low.readWindowWeeks, 4) // 0 means "unset" → default, same as the backend
   assert.equal(low.windowDays, 7)
 
-  // Defaults of EMPTY_SETTINGS match PLAN 8.3.
+  // Defaults of EMPTY_SETTINGS.
   const empty = toPayload(toForm(EMPTY_SETTINGS))
   assert.equal(empty.syncIntervalMinutes, 5)
   assert.equal(empty.readWindowWeeks, 4)

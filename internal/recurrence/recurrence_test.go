@@ -13,7 +13,7 @@ import (
 var cst = time.FixedZone("Asia/Shanghai", 8*3600)
 
 func testNow() time.Time {
-	// PLAN 9.1: current date 2026-11-28 (Saturday).
+	// Scenario: current date 2026-11-28 (Saturday).
 	return time.Date(2026, 11, 28, 10, 30, 0, 0, cst)
 }
 
@@ -27,7 +27,7 @@ func openStore(t *testing.T) *store.Store {
 	return st
 }
 
-// weeklyTuesday is the PLAN 9.1 fixture series ("更新净值", every Tuesday, all-day).
+// weeklyTuesday is the fixture series ("更新净值", every Tuesday, all-day).
 func weeklyTuesday(t *testing.T, st *store.Store, title string) store.Series {
 	t.Helper()
 	s, err := st.CreateSeries(context.Background(), store.Series{

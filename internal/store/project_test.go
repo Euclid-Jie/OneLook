@@ -10,9 +10,9 @@ import (
 	"testing"
 )
 
-// ---------------------------------------------------------------- AC-P1
+// ---------------------------------------------------------------- migration
 
-// TestProjectMigrationUpgradeV2ToV3 is AC-P1's upgrade path: a version 2 file
+// TestProjectMigrationUpgradeV2ToV3 is the upgrade path: a version 2 file
 // database with real series/occurrence rows reopens as version 3, gains the
 // projects table and the series.project_id column, and every existing series
 // stays ungrouped (NULL) while its old free-text category is left untouched.
@@ -102,7 +102,7 @@ func TestProjectMigrationUpgradeV2ToV3(t *testing.T) {
 	}
 }
 
-// TestProjectMigrationRollback is AC-P1's failure path: the injected migration 3
+// TestProjectMigrationRollback is the rollback path: the injected migration 3
 // runs its first statement (the projects table) and then fails, so the whole step
 // must roll back — version stays 2, no projects table, no project_id column, and
 // the pre-existing rows are byte-for-byte the same.
@@ -209,7 +209,7 @@ func TestProjectMigrationRollback(t *testing.T) {
 	}
 }
 
-// ---------------------------------------------------------------- AC-P2
+// ---------------------------------------------------------------- counting / deletion
 
 // TestProjectCRUD covers create / rename / color / order / archive / restore,
 // including the persistence across a reopen and the documented duplicate-name
@@ -332,7 +332,7 @@ func (c *countingQuerier) QueryRow(query string, args ...any) *sql.Row {
 	return c.inner.QueryRow(query, args...)
 }
 
-// TestProjectCountSeries is AC-P2's counting rule: seriesCount includes inactive
+// TestProjectCountSeries is the counting rule: seriesCount includes inactive
 // series and archived projects, the 未分组 bucket comes from the same aggregate,
 // and the query count does not grow with the number of projects.
 func TestProjectCountSeries(t *testing.T) {
@@ -423,7 +423,7 @@ func TestProjectCountSeries(t *testing.T) {
 	}
 }
 
-// TestProjectDeleteKeepsSeries is AC-P2's delete rule: only the binding goes
+// TestProjectDeleteKeepsSeries is the delete rule: only the binding goes
 // away. Series ids, occurrence ids/UIDs/status and the pending_deletes queue must
 // stay exactly as they were, and an injected failure must roll the whole delete
 // back (series keep their project).
@@ -547,7 +547,7 @@ func ptrEqual(a, b *int64) bool {
 	return *a == *b
 }
 
-// TestProjectForeignKeyEveryDSN is AC-P2's DSN rule: foreign keys are enforced on
+// TestProjectForeignKeyEveryDSN is the DSN rule: foreign keys are enforced on
 // every pooled connection of all three DSN forms (plain path, `file:` URI and
 // memory), so the project reference can never dangle.
 func TestProjectForeignKeyEveryDSN(t *testing.T) {

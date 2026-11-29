@@ -13,7 +13,7 @@ import (
 	"onelook/internal/store"
 )
 
-// Phase 2 read-back of the write calendar (PLAN 5.4).
+// Read-back of the write calendar.
 //
 // OneLook keeps treating the local database as the source of truth, but it has to
 // notice events the phone deleted; otherwise the next series edit would recreate
@@ -54,7 +54,7 @@ type ReadbackResult struct {
 	Ignored int
 }
 
-// readbackWriteCalendar performs the PLAN 5.4 pass: ONE full PROPFIND Depth:1 of
+// readbackWriteCalendar performs the read-back pass: ONE full PROPFIND Depth:1 of
 // the write calendar (href + getetag only), then the conservative deletion
 // judgement for every local onelook-* row that is clean and synced.
 //

@@ -10,13 +10,13 @@ import (
 	"onelook/internal/store"
 )
 
-// ConnectionCheck is the outcome of the "测试连接" binding (PLAN 2).
+// ConnectionCheck is the outcome of the "测试连接" binding.
 type ConnectionCheck struct {
 	OK      bool
 	Message string
 }
 
-// LoadCalendars runs the PLAN 6.0 discovery flow for one provider and registers
+// LoadCalendars runs the discovery flow for one provider and registers
 // every calendar it finds in the calendars table.
 //
 // The selection flags belong to the caller: existing is_read/is_write values are
@@ -89,7 +89,7 @@ func autoSelectWriteCalendarTx(tx *sql.Tx) error {
 
 // TestConnection verifies ONE provider at discovery/PROPFIND level. The message
 // is redacted before it leaves the engine; no password can reach the UI, the DB
-// or a log line (PLAN 8.3 / AC-7).
+// or a log line.
 func (e *Engine) TestConnection(ctx context.Context, source caldav.Source) ConnectionCheck {
 	if ctx == nil {
 		ctx = context.Background()
@@ -126,7 +126,7 @@ func (e *Engine) listCalendars(ctx context.Context, source caldav.Source) ([]sto
 	return out, nil
 }
 
-// readClient builds a read-only client for a provider (never writable, PLAN 6.1).
+// readClient builds a read-only client for a provider.
 func (e *Engine) readClient(ctx context.Context, source caldav.Source) (*caldav.ReadClient, error) {
 	base, err := e.providerURL(ctx, source)
 	if err != nil {
@@ -155,7 +155,7 @@ func (e *Engine) providerURL(ctx context.Context, source caldav.Source) (string,
 		}
 	}
 	if source == caldav.SourceWeCom {
-		// WeCom has exactly one working entry point (PLAN 6.1).
+		// WeCom has exactly one working entry point.
 		return caldav.WeComCalendarEntry, nil
 	}
 	return "", fmt.Errorf("%w: no URL for %s", ErrNotConfigured, source)

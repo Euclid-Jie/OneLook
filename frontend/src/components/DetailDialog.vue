@@ -5,7 +5,7 @@ import { parseTencentMeeting, stripMeetingDetails } from '../lib/meetingModel.js
 import { formatTime, toDateKey } from '../lib/weekView.js'
 import { usePlannerStore } from '../stores/planner.js'
 
-// Read-only detail of an external (WeCom / iCloud) event (PLAN 8.1).
+// Read-only detail of an external (WeCom / iCloud) event.
 const props = defineProps({
   occurrence: { type: Object, required: true },
 })

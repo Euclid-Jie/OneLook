@@ -16,7 +16,7 @@ var (
 )
 
 // Move marks an occurrence as moved (status=overridden).
-// The slot date and therefore the iCloud UID stay untouched (PLAN 4.3).
+// The slot date and therefore the iCloud UID stay untouched.
 func Move(o *store.Occurrence, startMS, endMS int64, allDay bool) error {
 	if endMS <= startMS {
 		return ErrInvalidTimes
@@ -39,8 +39,7 @@ func Move(o *store.Occurrence, startMS, endMS int64, allDay bool) error {
 	return nil
 }
 
-// ResetToDefault drops the override and returns to the series default times
-// ("拖回默认变 active", PLAN 4.3).
+// ResetToDefault drops the override and returns to the series default times.
 func ResetToDefault(o *store.Occurrence, slot Slot) error {
 	if o.Status == store.StatusDeleted {
 		return fmt.Errorf("%w: occurrence %s is being deleted", ErrBadStatus, o.ID)
@@ -58,8 +57,7 @@ func ResetToDefault(o *store.Occurrence, slot Slot) error {
 	return nil
 }
 
-// Skip marks the occurrence skipped while KEEPING any override
-// (PLAN 4.4: a previously moved occurrence keeps its override_*).
+// Skip marks the occurrence skipped while KEEPING any override.
 func Skip(o *store.Occurrence, reason string) error {
 	if o.Status == store.StatusDeleted {
 		return fmt.Errorf("%w: occurrence %s is being deleted", ErrBadStatus, o.ID)
@@ -74,9 +72,9 @@ func Skip(o *store.Occurrence, reason string) error {
 }
 
 // Restore undoes a skip: back to overridden when an override survived,
-// otherwise back to active with the series default times (PLAN 4.4).
+// otherwise back to active with the series default times.
 //
-// A skip that came from the phone (PLAN 5.4) also drops the stale href/etag:
+// A skip that came from the phone also drops the stale href/etag:
 // the remote resource is gone, so reusing its ETag as If-Match would 412 on
 // every round. The UID stays, so the PUT recreates the SAME event.
 func Restore(o *store.Occurrence, slot Slot) error {
@@ -124,7 +122,7 @@ func EffectiveTimes(o store.Occurrence, slot Slot) (startMS, endMS int64, allDay
 }
 
 // RuleChangeWarnings reports the window rows whose per-occurrence adjustments
-// will be destroyed by a rule change (PLAN 4.5: the UI must warn).
+// will be destroyed by a rule change.
 //
 // It returns nil when the rule itself is unchanged, so a plain title edit does
 // not nag the user.

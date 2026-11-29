@@ -26,7 +26,7 @@ import {
 } from '../lib/seriesModel.js'
 import { usePlannerStore } from '../stores/planner.js'
 
-// Series editor (PLAN 8.2): definition, recurrence preset, end condition,
+// Series editor: definition, recurrence preset, end condition,
 // next-3 preview and the "rule change destroys adjustments" confirmation.
 const props = defineProps({
   series: { type: Object, default: null },
@@ -142,7 +142,7 @@ async function save() {
   }
   const body = check.request
 
-  // Phase 1: the rule change would delete window adjustments → ask first.
+  // Step 1: the rule change would delete window adjustments → ask first.
   const gate = saveGate({ warnings: preflight.value, confirmed: accepted.value })
   if (gate.action === 'confirm') {
     confirmWarnings.value = gate.warnings
@@ -156,7 +156,7 @@ async function save() {
       const result = await store.updateSeries(props.series.id, body)
       const warnings = (result && result.warnings) || []
       if (warnings.length > 0 && !accepted.value) {
-        // Phase 2: the backend found more than the client could see.
+        // Step 2: the backend found more than the client could see.
         confirmWarnings.value = warnings
         confirmStage.value = 'backend'
         return

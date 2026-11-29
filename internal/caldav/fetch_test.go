@@ -46,7 +46,7 @@ func fetchWindow() (time.Time, time.Time) {
 // deletedHref is the resource WeCom no longer has.
 const deletedHref = "/calendar/gone.ics"
 
-// TestFetchEventsDeletedResourceIsSkipped is AC-R1: a listing of three hrefs
+// TestFetchEventsDeletedResourceIsSkipped: a listing of three hrefs
 // where ONE GET answers 404 returns the two survivors and no error.
 //
 // Non-vacuity: with the 404 treated as fatal (the old behaviour) FetchEvents
@@ -60,7 +60,7 @@ func TestFetchEventsDeletedResourceIsSkipped(t *testing.T) {
 			mustWrite(w, http.StatusMultiStatus,
 				hrefOnlyReport(deletedHref, "/calendar/one.ics", "/calendar/two.ics"))
 		case r.Method == http.MethodGet && r.URL.Path == deletedHref:
-			// WeCom's deletion marker (wecom-icloud-bridge fake-caldav.ts:10).
+			// WeCom's deletion marker: the resource is listed but every GET is 404.
 			w.WriteHeader(http.StatusNotFound)
 		case r.Method == http.MethodGet:
 			w.Header().Set("Content-Type", "text/calendar; charset=utf-8")
@@ -128,7 +128,7 @@ func pathOf(href string) string {
 	return href
 }
 
-// TestFetchEventsOtherGetFailuresStayFatal is the other half of AC-R1: only 404
+// TestFetchEventsOtherGetFailuresStayFatal is the other half: only 404
 // is a deletion. 401/403/400/5xx keep failing the calendar, and a REPORT that is
 // not CalDAV XML stays ErrMalformed.
 func TestFetchEventsOtherGetFailuresStayFatal(t *testing.T) {

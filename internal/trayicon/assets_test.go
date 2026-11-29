@@ -16,7 +16,7 @@ var traySizes = []int{16, 20, 24, 32, 48}
 
 var trayStates = []State{StateIdle, StateSyncing, StateError}
 
-// TestEmbeddedTrayIcons covers AC-B1: the three embedded ICOs decode, carry the
+// TestEmbeddedTrayIcons: the three embedded ICOs decode, carry the
 // DPI size set, are distinct and really draw the logo (not an empty image).
 func TestEmbeddedTrayIcons(t *testing.T) {
 	seen := make(map[string]State, len(trayStates))
@@ -93,7 +93,7 @@ func TestTrayBadgesDifferFromIdle(t *testing.T) {
 	}
 }
 
-// TestUsableFallsBackOnBadAsset covers the other half of AC-B1: an empty or
+// TestUsableFallsBackOnBadAsset covers the other half: an empty or
 // damaged asset must degrade to the procedural icon, never to zero bytes (which
 // would hand systray an invalid image handle).
 func TestUsableFallsBackOnBadAsset(t *testing.T) {

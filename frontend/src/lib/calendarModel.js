@@ -1,6 +1,6 @@
 // FullCalendar event model (pure, node-testable).
 //
-// Rules pinned here (PLAN 6.3 + 8.1):
+// Rules pinned here:
 //   - local occurrences are editable / draggable / clickable;
 //   - external (WeCom / iCloud) events are read-only: editable, startEditable
 //     and durationEditable are all false and they never reach a drag handler;
@@ -21,7 +21,7 @@ export const DEFAULT_DURATION_MINUTES = 30
 // A timed drop within this window of the series default counts as "back home".
 export const RESET_TOLERANCE_MS = 60 * 1000
 
-// The five-item menu of a local occurrence (PLAN 8.1).
+// The five-item menu of a local occurrence.
 export const MENU_ITEMS = [
   { id: 'edit-occurrence', label: '编辑本次' },
   { id: 'edit-series', label: '编辑整个系列' },
@@ -42,7 +42,7 @@ export const LOCAL_EVENT_FLAGS = {
   startEditable: true,
 }
 
-// isExternalOccurrence: never draggable, never editable (PLAN 6.3).
+// isExternalOccurrence: never draggable, never editable.
 export function isExternalOccurrence(occurrence) {
   if (!occurrence) return false
   if (occurrence.readOnly) return true
@@ -167,8 +167,7 @@ export function dropIntent(occurrence, next) {
   }
 }
 
-// createDraftFromClick builds the new-plan prefill for a click on empty space
-// (PLAN 8.1 "点击空白：新建计划（预填日期/时间）").
+// createDraftFromClick builds the new-plan prefill for a click on empty space.
 export function createDraftFromClick(info) {
   const source = info?.date instanceof Date ? info.date : new Date(info?.date ?? info?.dateMs ?? Date.now())
   const allDay = Boolean(info?.allDay)

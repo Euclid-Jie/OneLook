@@ -9,7 +9,7 @@ import (
 	"onelook/internal/store"
 )
 
-// TestLoadCalendarsRegistersDiscovery covers PLAN 6.0 + requirement 5: discovery
+// TestLoadCalendarsRegistersDiscovery covers discovery: discovery
 // writes the calendars table, auto-selects "Sp Sync" exactly once, leaves the
 // read selection to the caller, and returns the registered rows.
 func TestLoadCalendarsRegistersDiscovery(t *testing.T) {

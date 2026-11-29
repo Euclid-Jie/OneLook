@@ -14,7 +14,7 @@ import (
 )
 
 // Sentinels: obviously fake, never a real credential. They exist only to prove
-// the value cannot reach SQLite, the database file or a log line (PLAN 12).
+// the value cannot reach SQLite, the database file or a log line.
 const (
 	wecomSentinel  = "onlk-sentinel-wecom-8f3a1c"
 	icloudSentinel = "onlk-sentinel-icloud-c71d4e"
@@ -111,7 +111,7 @@ func TestSaveSettings(t *testing.T) {
 		}
 	}
 
-	// Out-of-range numbers are clamped, not rejected (PLAN 8.3 defaults).
+	// Out-of-range numbers are clamped, not rejected.
 	if err := h.app.SaveSettings(Settings{SyncIntervalMinutes: 100000, ReadWindowWeeks: 99, WindowDays: 999}); err != nil {
 		t.Fatalf("SaveSettings(clamped): %v", err)
 	}
@@ -250,7 +250,7 @@ func TestGetSettingsRedacts(t *testing.T) {
 
 // TestSaveSettingsCalendarSelection pins the "勾选只读日历 / 单选写日历" wiring:
 // a nil list keeps the selection, an explicit list replaces it, and only one
-// iCloud calendar may be the write target (PLAN 6.0).
+// iCloud calendar may be the write target.
 func TestSaveSettingsCalendarSelection(t *testing.T) {
 	h := newSettingsHarness(t)
 	wecom := store.Calendar{ID: "wecom-1", Source: store.SourceWeCom, URL: "https://wecom.example/c1/", IsRead: true}
