@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"onelook/internal/caldav"
@@ -14,6 +15,11 @@ import (
 	"onelook/internal/recurrence"
 	"onelook/internal/store"
 )
+
+// maxCalendarReads bounds how many read-only calendars are refreshed at once.
+// Each calendar is an independent REPORT (+ per-event GETs), so this turns N
+// sequential round trips into roughly one.
+const maxCalendarReads = 4
 
 // Errors of the network half.
 var (
@@ -116,13 +122,43 @@ func (e *Engine) SyncOnce(ctx context.Context) (SyncResult, error) {
 	}
 
 	// ---- step 1: refresh the read-only calendars ---------------------------
+	//
+	// The calendars are independent, so they are read in parallel (bounded) and
+	// the write-calendar read-back runs alongside them: a round costs about one
+	// round trip instead of one per calendar.
+	type readbackOutcome struct {
+		result   ReadbackResult
+		err      error
+		started  time.Time
+		finished time.Time
+	}
+	readbackCh := make(chan readbackOutcome, 1)
+	go func() {
+		started := e.now()
+		result, err := e.readbackWriteCalendar(ctx)
+		readbackCh <- readbackOutcome{result: result, err: err, started: started, finished: e.now()}
+	}()
+
+	readStarted := e.now()
 	cals, err := e.readableCalendars(ctx)
 	if err != nil {
 		note(err)
 		e.logf("sync: list calendars: %v", err)
 	} else {
-		for _, cal := range cals {
-			result := e.syncExternalCalendar(ctx, cal)
+		results := make([]CalendarResult, len(cals))
+		var wg sync.WaitGroup
+		sem := make(chan struct{}, maxCalendarReads)
+		for i := range cals {
+			wg.Add(1)
+			go func(i int) {
+				defer wg.Done()
+				sem <- struct{}{}
+				defer func() { <-sem }()
+				results[i] = e.syncExternalCalendar(ctx, cals[i])
+			}(i)
+		}
+		wg.Wait()
+		for i, result := range results {
 			if result.Warning != "" {
 				// A degraded calendar is a warning, not a failure: the round keeps
 				// going and firstErr stays empty.
@@ -131,7 +167,7 @@ func (e *Engine) SyncOnce(ctx context.Context) (SyncResult, error) {
 			}
 			if result.Err != nil {
 				e.logf("sync: calendar %q (%s) failed, keeping the previous cache: %v",
-					cal.DisplayName, cal.Source, result.Err)
+					cals[i].DisplayName, cals[i].Source, result.Err)
 				note(result.Err)
 			}
 			res.Calendars = append(res.Calendars, result)
@@ -143,15 +179,18 @@ func (e *Engine) SyncOnce(ctx context.Context) (SyncResult, error) {
 	// One full enumeration per round, href + getetag only, BEFORE Prepare so a
 	// phone-side deletion is visible to the same round that materializes. A
 	// failure never judges a deletion; it is reported like any other step.
-	readback, rbErr := e.readbackWriteCalendar(ctx)
-	res.Readback = readback
-	if rbErr != nil {
-		note(rbErr)
-		e.logf("sync: read back the write calendar: %v", rbErr)
+	readFinished := e.now()
+	rb := <-readbackCh
+	res.Readback = rb.result
+	if rb.err != nil {
+		note(rb.err)
+		e.logf("sync: read back the write calendar: %v", rb.err)
 	}
 
 	// ---- step 2 + planning for steps 3/4 ----------------------------------
+	prepareStarted := e.now()
 	report, err := e.Prepare(ctx)
+	prepareFinished := e.now()
 	if err != nil {
 		note(err)
 		e.logf("sync: local planning failed: %v", err)
@@ -169,6 +208,7 @@ func (e *Engine) SyncOnce(ctx context.Context) (SyncResult, error) {
 	}
 
 	// ---- step 3/4: push dirty occurrences and retry pending deletes -------
+	pushStarted := e.now()
 	var writeErr error
 	if len(report.Intents) > 0 {
 		writeErr = e.pushIntents(ctx, report.Intents, &res)
@@ -177,7 +217,18 @@ func (e *Engine) SyncOnce(ctx context.Context) (SyncResult, error) {
 		}
 	}
 
-	res.FinishedAt = e.now()
+	pushFinished := e.now()
+	res.FinishedAt = pushFinished
+	e.logf("sync: timings read=%s readback=%s prepare=%s push=%s",
+		readFinished.Sub(readStarted).Round(time.Millisecond),
+		rb.finished.Sub(rb.started).Round(time.Millisecond),
+		prepareFinished.Sub(prepareStarted).Round(time.Millisecond),
+		pushFinished.Sub(pushStarted).Round(time.Millisecond))
+	// One line of evidence for "why was the sync slow": the round duration and
+	// the number of network-visible operations.
+	e.logf("sync: round finished in %s (calendars=%d, planned=%d, pushed=%d, deleted=%d, queued=%d, failed=%d, warnings=%d)",
+		res.FinishedAt.Sub(res.StartedAt).Round(time.Millisecond), len(res.Calendars),
+		res.Planned, res.Pushed, res.Deleted, res.QueuedDeletes, res.Failed, len(res.Warnings))
 	if writeErr != nil {
 		// The write path's own sync_state row; read-calendar failures already
 		// recorded theirs per calendar.
@@ -333,6 +384,7 @@ func (e *Engine) readableCalendars(ctx context.Context) ([]store.Calendar, error
 // syncExternalCalendar fetches, parses and commits ONE calendar. Fetch and parse
 // complete before the transaction opens, so a failure leaves the cache intact.
 func (e *Engine) syncExternalCalendar(ctx context.Context, cal store.Calendar) CalendarResult {
+	started := e.now()
 	result := CalendarResult{CalendarID: cal.ID, Source: cal.Source, DisplayName: cal.DisplayName}
 
 	source := caldav.Source(cal.Source)
@@ -345,7 +397,19 @@ func (e *Engine) syncExternalCalendar(ctx context.Context, cal store.Calendar) C
 		result.Err = e.parkCalendarError(ctx, cal.ID, err)
 		return result
 	}
-	client, err := caldav.NewReadClient(source, cal.URL, creds, e.clientOptions()...)
+	// Incremental fetch: hand the read client the bodies of the last round so
+	// resources whose listing ETag is unchanged are not downloaded again.
+	opts := append(e.clientOptions(), caldav.WithLogf(e.logf))
+	if bodies, err := e.Store.ExternalEventBodies(ctx, cal.ID); err == nil && len(bodies) > 0 {
+		cache := make(map[string]caldav.CachedResource, len(bodies))
+		for href, body := range bodies {
+			cache[href] = caldav.CachedResource{ETag: body.ETag, Data: body.RawICS}
+		}
+		opts = append(opts, caldav.WithResourceCache(cache))
+	} else if err != nil {
+		e.logf("sync: read cached bodies of %q: %v", cal.DisplayName, err)
+	}
+	client, err := caldav.NewReadClient(source, cal.URL, creds, opts...)
 	if err != nil {
 		result.Err = e.parkCalendarError(ctx, cal.ID, err)
 		return result
@@ -390,6 +454,8 @@ func (e *Engine) syncExternalCalendar(ctx context.Context, cal store.Calendar) C
 		return result
 	}
 	result.Events = len(events)
+	e.logf("sync: %s「%s」 %d event(s) in %s", providerLabel(cal.Source), calendarName(cal),
+		len(events), e.now().Sub(started).Round(time.Millisecond))
 	return result
 }
 
@@ -480,6 +546,7 @@ func parseRawEvents(raws []caldav.RawEvent, cal store.Calendar) ([]store.Externa
 				AllDay:       ev.AllDay,
 				RRule:        ev.RRule,
 				ETag:         raw.ETag,
+				Href:         raw.Href,
 				RawICS:       raw.Data,
 			})
 		}

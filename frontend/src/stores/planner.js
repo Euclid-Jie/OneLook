@@ -204,6 +204,9 @@ export const usePlannerStore = defineStore('planner', {
     },
     async triggerSync() {
       this.error = ''
+      // The backend emits its own status events, but the click should light the
+      // LED immediately instead of waiting for the first event to arrive.
+      this.syncStatus = { ...this.syncStatus, state: 'syncing' }
       try {
         await invoke('TriggerSync')
       } catch (err) {

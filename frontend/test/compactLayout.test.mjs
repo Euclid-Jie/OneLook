@@ -108,11 +108,12 @@ test('the week grid is 12px with a 28px all-day row that never clips', () => {
   assert.equal(options.dayMaxEvents, false)
 })
 
-test('FullCalendar keeps the 30-minute / 00:00-24:00 grid and scrolls to 08:00', () => {
+test('FullCalendar keeps the 30-minute / 00:00-24:00 grid and scrolls to the computed start', () => {
   const options = buildCalendarOptions()
   assert.equal(options.slotDuration, '00:30:00')
   assert.equal(options.slotMinTime, '00:00:00')
   assert.equal(options.slotMaxTime, '24:00:00')
+  // No occurrences → the old 08:00 landing is still the fallback.
   assert.equal(options.scrollTime, '08:00:00')
   assert.equal(options.firstDay, 1)
   assert.equal(options.allDaySlot, true)
@@ -122,7 +123,8 @@ test('FullCalendar keeps the 30-minute / 00:00-24:00 grid and scrolls to 08:00',
   const module = src('src', 'lib', 'calendarOptions.js')
   assert.ok(module.includes("slotMinTime: '00:00:00'"))
   assert.ok(module.includes("slotMaxTime: '24:00:00'"))
-  assert.ok(module.includes("scrollTime: '08:00:00'"))
+  assert.ok(module.includes('scrollTime: scrollTime || scrollTimeFor(occurrences)'))
+  assert.ok(module.includes('scrollTimeFor'))
 })
 
 test('the window is 1100x720 with a 900x600 minimum', () => {

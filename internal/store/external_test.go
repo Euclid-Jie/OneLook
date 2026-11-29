@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"path/filepath"
 	"testing"
@@ -97,5 +98,46 @@ func TestExportJSONHasNoSecretsAndIsValid(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "export.json")
 	if err := s.ExportToFile(ctx, path); err != nil {
 		t.Fatalf("ExportToFile: %v", err)
+	}
+}
+
+// TestExternalEventBodiesRoundTripsHref pins the incremental-fetch cache: the
+// href and the raw body survive a round trip, and a row without them is not
+// offered as a cache entry.
+func TestExternalEventBodiesRoundTripsHref(t *testing.T) {
+	s := openTestStore(t)
+	ctx := context.Background()
+	start, end := int64(1), int64(2)
+	rows := []ExternalEvent{
+		{
+			CalendarID: "cal", UID: "u1", ETag: `"e1"`,
+			Href: "https://caldav.example/cal/u1.ics", RawICS: "BEGIN:VCALENDAR:ONE",
+			StartMS: &start, EndMS: &end, FetchedAt: 10,
+		},
+		{
+			CalendarID: "cal", UID: "u2", ETag: `"e2"`,
+			// No href: an old row written before schema v5.
+			RawICS: "BEGIN:VCALENDAR:TWO", StartMS: &start, EndMS: &end, FetchedAt: 10,
+		},
+	}
+	for _, row := range rows {
+		row := row
+		if err := s.WithTx(ctx, func(tx *sql.Tx) error {
+			return UpsertExternalEventTx(tx, row)
+		}); err != nil {
+			t.Fatalf("UpsertExternalEventTx(%s): %v", row.UID, err)
+		}
+	}
+
+	bodies, err := s.ExternalEventBodies(ctx, "cal")
+	if err != nil {
+		t.Fatalf("ExternalEventBodies: %v", err)
+	}
+	if len(bodies) != 1 {
+		t.Fatalf("bodies = %d; want only the row with an href", len(bodies))
+	}
+	body := bodies["https://caldav.example/cal/u1.ics"]
+	if body.ETag != `"e1"` || body.RawICS != "BEGIN:VCALENDAR:ONE" {
+		t.Fatalf("cached body = %+v", body)
 	}
 }

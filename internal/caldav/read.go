@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -49,6 +50,8 @@ type ReadClient struct {
 	doer   *httpDoer
 	base   *url.URL
 	source Source
+	cache  map[string]CachedResource
+	logf   func(format string, args ...any)
 }
 
 // NewReadClient builds a read-only client for one provider.
@@ -74,6 +77,8 @@ func NewReadClient(source Source, baseURL string, creds Credentials, opts ...Opt
 		doer:   newHTTPDoer(cfg, creds, allowedReadMethods),
 		base:   base,
 		source: source,
+		cache:  cfg.resourceCache,
+		logf:   cfg.logf,
 	}, nil
 }
 
@@ -263,6 +268,11 @@ func normalizeCalendarColor(raw string) string {
 	return "#" + strings.ToLower(s)
 }
 
+// maxResourceFetches bounds the parallel per-resource GETs of one listing.
+// WeCom answers calendar-query with hrefs only, so this is the difference
+// between "one round trip per event" and a sync that finishes in about a second.
+const maxResourceFetches = 8
+
 // FetchEvents runs calendar-query over one READ-ONLY calendar and returns the
 // resources inside [from, to).
 //
@@ -298,60 +308,133 @@ func (c *ReadClient) FetchEvents(ctx context.Context, calendarURL string, from, 
 	}
 	baseURL := mustParseURL(res.url)
 
-	var out []RawEvent
-	// attempts/fetched count the per-resource GETs of this listing: they are what
-	// distinguishes "one event was deleted" from "the whole listing is stale".
-	var attempts, fetched int
+	type resource struct {
+		href    string
+		etag    string
+		data    string
+		needGet bool
+	}
+	var reused, inlineCount int
+	resources := make([]resource, 0, len(ms.Responses))
 	for _, r := range ms.Responses {
 		href, err := resolveHref(baseURL, r.Href)
 		if err != nil {
 			continue
 		}
-		var (
-			etag string
-			data string
-			ok   bool
-		)
+		item := resource{href: href}
+		ok := false
 		for _, ps := range r.Propstats {
 			if ps.Status != "" && !isSuccessStatus(ps.Status) {
 				continue
 			}
 			ok = true
 			if v := strings.TrimSpace(ps.Prop.GetETag); v != "" {
-				etag = v
+				item.etag = v
 			}
 			if v := strings.TrimSpace(ps.Prop.CalendarData); v != "" {
-				data = v
+				item.data = v
 			}
 		}
 		if !ok {
 			continue
 		}
-		if data == "" {
-			// WeCom path: one GET per href.
+		item.needGet = item.data == ""
+		// Incremental fetch: reuse the stored body when the listing ETag proves
+		// the resource is unchanged. WeCom only returns hrefs, so this is what
+		// keeps a round at about one REPORT instead of one GET per event.
+		if item.needGet && item.etag != "" {
+			if cached, ok := c.cache[item.href]; ok && cached.Data != "" && cached.ETag == item.etag {
+				item.data = cached.Data
+				item.needGet = false
+				reused++
+			}
+		} else if !item.needGet {
+			inlineCount++
+		}
+		resources = append(resources, item)
+	}
+
+	// The per-resource GETs of one listing run in parallel (bounded). They are
+	// what distinguishes "one event was deleted" from "the whole listing is
+	// stale": attempts/fetched count them.
+	var (
+		mu       sync.Mutex
+		wg       sync.WaitGroup
+		attempts int
+		fetched  int
+		firstErr error
+	)
+	getCtx, cancelGets := context.WithCancel(ctx)
+	defer cancelGets()
+	sem := make(chan struct{}, maxResourceFetches)
+	for i := range resources {
+		if !resources[i].needGet {
+			continue
+		}
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			select {
+			case sem <- struct{}{}:
+			case <-getCtx.Done():
+				return
+			}
+			defer func() { <-sem }()
+
+			mu.Lock()
 			attempts++
-			got, err := c.fetchOne(ctx, href)
+			mu.Unlock()
+
+			got, err := c.fetchOne(getCtx, resources[i].href)
 			if err != nil {
 				if errors.Is(err, ErrNotFound) {
 					// Deleted on the server between the listing and the GET: skip
 					// the resource, do not fail the calendar.
-					continue
+					return
 				}
-				return nil, err
+				mu.Lock()
+				if firstErr == nil {
+					firstErr = err
+					cancelGets()
+				}
+				mu.Unlock()
+				return
 			}
+			mu.Lock()
 			fetched++
-			data = got.Data
-			if got.ETag != "" {
-				etag = got.ETag
+			resources[i].data = got.Data
+			// Keep the listing ETag: it is the validator the next REPORT will
+			// be compared against. Some servers answer the GET with a different
+			// ETag flavour, which would defeat the cache forever.
+			if got.ETag != "" && resources[i].etag == "" {
+				resources[i].etag = got.ETag
 			}
+			mu.Unlock()
+		}(i)
+	}
+	wg.Wait()
+	if firstErr != nil {
+		return nil, firstErr
+	}
+
+	out := make([]RawEvent, 0, len(resources))
+	for _, item := range resources {
+		if item.needGet && item.data == "" {
+			// A 404'd or canceled GET: the resource is simply not part of the
+			// listing anymore.
+			continue
 		}
-		out = append(out, RawEvent{Href: href, ETag: etag, Data: data})
+		out = append(out, RawEvent{Href: item.href, ETag: item.etag, Data: item.data})
 	}
 	// Conservative fallback: a listing where NOTHING survived the GET is not
 	// evidence of N deletions. Report it as a degradation so the caller keeps the
 	// previous cache instead of pruning the whole calendar away.
 	if attempts > 0 && fetched == 0 && len(out) == 0 {
 		return nil, &AllDeletedError{Listed: attempts}
+	}
+	if c.logf != nil {
+		c.logf("caldav: fetched %s: events=%d inline=%d reused=%d get=%d",
+			redactURL(collection), len(out), inlineCount, reused, fetched)
 	}
 	return out, nil
 }

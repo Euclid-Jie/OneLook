@@ -17,7 +17,7 @@ import {
   toCalendarEvent,
 } from './calendarModel.js'
 import { swatchForCalendar } from './calendarColors.js'
-import { dayHeaderHTML, dayHeaderModel, toDateKey } from './weekView.js'
+import { dayHeaderHTML, dayHeaderModel, scrollTimeFor, toDateKey } from './weekView.js'
 
 // timegrid gives the 7-column week grid + all-day row; interaction gives
 // drag/drop, event resizing and click-to-create.
@@ -39,6 +39,7 @@ export function buildCalendarOptions({
   initialDate,
   calendarColors = {},
   loads = null,
+  scrollTime = '',
 } = {}) {
   const on = {
     overrideOccurrence: handlers.overrideOccurrence || noop,
@@ -76,12 +77,13 @@ export function buildCalendarOptions({
       })
       return { html: dayHeaderHTML(model) }
     },
-    // A full 30-minute grid from midnight to midnight; the window scrolls to
-    // 08:00 on open instead of starting at 00:00 (compact layout, PLAN 8.1).
+    // A full 30-minute grid from midnight to midnight; the window scrolls to the
+    // week's earliest meeting (minus half an hour, never later than 08:00) so a
+    // 06:30 Monday is visible when the week is opened. See scrollTimeFor.
     slotDuration: '00:30:00',
     slotMinTime: '00:00:00',
     slotMaxTime: '24:00:00',
-    scrollTime: '08:00:00',
+    scrollTime: scrollTime || scrollTimeFor(occurrences),
     slotLabelFormat: { hour: '2-digit', minute: '2-digit', hour12: false },
     eventTimeFormat: { hour: '2-digit', minute: '2-digit', hour12: false },
     // The end time never fits in a 27px slip: show the start only.

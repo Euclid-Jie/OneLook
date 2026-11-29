@@ -71,7 +71,7 @@ func TestSchemaVersionAndTables(t *testing.T) {
 	expected := map[string][]string{
 		"settings":        {"key", "value"},
 		"calendars":       {"id", "source", "url", "display_name", "color", "is_read", "is_write", "last_sync_at", "last_error"},
-		"external_events": {"id", "calendar_id", "uid", "recurrence_id", "summary", "description", "location", "start_ms", "end_ms", "all_day", "rrule", "etag", "raw_ics", "fetched_at"},
+		"external_events": {"id", "calendar_id", "uid", "recurrence_id", "summary", "description", "location", "start_ms", "end_ms", "all_day", "rrule", "etag", "href", "raw_ics", "fetched_at"},
 		"series":          {"id", "title", "notes", "category", "project_id", "rrule", "start_date", "default_time", "default_duration_minutes", "all_day", "timezone", "is_active", "created_at", "updated_at"},
 		"projects":        {"id", "name", "color", "sort_order", "is_archived", "created_at", "updated_at"},
 		"occurrences": {"id", "series_id", "slot_date", "start_ms", "end_ms", "all_day", "status",
@@ -117,6 +117,10 @@ func TestSchemaVersionAndTables(t *testing.T) {
 	// Schema version 4: the user's calendar-colour override.
 	if !columnsOf(t, s, "calendars")["color_override"] {
 		t.Error("calendars.color_override is missing after migration 4")
+	}
+	// Schema version 5: the cached DAV href used by the incremental fetch.
+	if !columnsOf(t, s, "external_events")["href"] {
+		t.Error("external_events.href is missing after migration 5")
 	}
 }
 

@@ -51,6 +51,34 @@ export function formatSyncTime(ms) {
   return formatTime(value)
 }
 
+// SCROLL_TIME_DEFAULT is the landing spot for weeks without an early meeting.
+export const SCROLL_TIME_DEFAULT = '08:00:00'
+const SCROLL_PADDING_MINUTES = 30
+const SCROLL_SLOT_MINUTES = 30
+
+// scrollTimeFor picks the initial scroll of one week: earliest timed occurrence
+// minus half an hour, rounded down to the 30-minute slot; it never scrolls past
+// 08:00, so weeks that start late keep the old default. Occurrences starting
+// outside [range.startMs, range.endMs) are ignored — an overnight event from the
+// previous Sunday must not pull the grid to 23:00.
+export function scrollTimeFor(occurrences, range = null) {
+  let earliest = null
+  for (const occurrence of Array.isArray(occurrences) ? occurrences : []) {
+    if (!occurrence || occurrence.allDay) continue
+    const startMs = Number(occurrence.startMs)
+    if (!Number.isFinite(startMs)) continue
+    if (range && (startMs < range.startMs || startMs >= range.endMs)) continue
+    const date = new Date(startMs)
+    const minutes = date.getHours() * 60 + date.getMinutes()
+    earliest = earliest === null ? minutes : Math.min(earliest, minutes)
+  }
+  if (earliest === null) return SCROLL_TIME_DEFAULT
+  const target =
+    Math.floor((earliest - SCROLL_PADDING_MINUTES) / SCROLL_SLOT_MINUTES) * SCROLL_SLOT_MINUTES
+  const clamped = Math.max(0, Math.min(8 * 60, target))
+  return `${pad(Math.floor(clamped / 60))}:${pad(clamped % 60)}:00`
+}
+
 // WEEKDAY_LABELS is Monday-first, like the grid itself.
 export const WEEKDAY_LABELS = ['周一', '周二', '周三', '周四', '周五', '周六', '周日']
 

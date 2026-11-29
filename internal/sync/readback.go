@@ -95,6 +95,15 @@ func (e *Engine) readbackWriteCalendar(ctx context.Context) (ReadbackResult, err
 	out.Candidates = len(candidates)
 	now := e.now()
 
+	// Present rows are collected and written in ONE transaction: the read-back
+	// can touch hundreds of occurrences, and one fsync per row used to dominate
+	// the round time on Windows.
+	type seenUpdate struct {
+		id   string
+		etag string
+	}
+	seen := make([]seenUpdate, 0, len(candidates))
+
 	for _, o := range candidates {
 		href, err := client.Href(o.ICloudUID)
 		if err != nil {
@@ -105,9 +114,7 @@ func (e *Engine) readbackWriteCalendar(ctx context.Context) (ReadbackResult, err
 		etag, exists := present[key]
 		if exists {
 			e.clearMissing(o.ICloudUID)
-			if err := e.touchRemoteSeen(ctx, o, etag, now); err != nil {
-				return out, err
-			}
+			seen = append(seen, seenUpdate{id: o.ID, etag: etag})
 			out.Present++
 			if etag != "" && etag != o.ETag {
 				out.ETagUpdated++
@@ -155,22 +162,25 @@ func (e *Engine) readbackWriteCalendar(ctx context.Context) (ReadbackResult, err
 		default:
 			// The resource exists after all (listing race): refresh the etag.
 			e.clearMissing(o.ICloudUID)
-			if err := e.touchRemoteSeen(ctx, o, probeETag, now); err != nil {
-				return out, err
-			}
+			seen = append(seen, seenUpdate{id: o.ID, etag: probeETag})
 			out.Present++
 		}
 	}
-	return out, nil
-}
 
-// touchRemoteSeen stores the observed etag / last_seen_at of a present row. The
-// local times are never rewritten (LWW, PLAN 5.4).
-func (e *Engine) touchRemoteSeen(ctx context.Context, o store.Occurrence, etag string, now time.Time) error {
-	seenAt := now.UnixMilli()
-	return e.Store.WithTx(ctx, func(tx *sql.Tx) error {
-		return store.TouchRemoteSeenTx(tx, o.ID, etag, seenAt)
-	})
+	if len(seen) > 0 {
+		seenAt := now.UnixMilli()
+		if err := e.Store.WithTx(ctx, func(tx *sql.Tx) error {
+			for _, u := range seen {
+				if err := store.TouchRemoteSeenTx(tx, u.id, u.etag, seenAt); err != nil {
+					return err
+				}
+			}
+			return nil
+		}); err != nil {
+			return out, err
+		}
+	}
+	return out, nil
 }
 
 // markPhoneDeleted turns one row into skipped/phone_deleted (rule 4).

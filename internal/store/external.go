@@ -209,6 +209,7 @@ type ExternalEvent struct {
 	AllDay       bool
 	RRule        string
 	ETag         string
+	Href         string
 	RawICS       string
 	FetchedAt    int64
 }
@@ -222,8 +223,8 @@ func UpsertExternalEventTx(tx *sql.Tx, e ExternalEvent) error {
 	}
 	_, err := tx.Exec(`INSERT INTO external_events
 			(calendar_id, uid, recurrence_id, summary, description, location, start_ms, end_ms,
-			 all_day, rrule, etag, raw_ics, fetched_at)
-		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
+			 all_day, rrule, etag, href, raw_ics, fetched_at)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
 		ON CONFLICT (calendar_id, uid, COALESCE(recurrence_id, '')) DO UPDATE SET
 			summary = excluded.summary,
 			description = excluded.description,
@@ -233,11 +234,12 @@ func UpsertExternalEventTx(tx *sql.Tx, e ExternalEvent) error {
 			all_day = excluded.all_day,
 			rrule = excluded.rrule,
 			etag = excluded.etag,
+			href = excluded.href,
 			raw_ics = excluded.raw_ics,
 			fetched_at = excluded.fetched_at`,
 		e.CalendarID, e.UID, recurrenceID, nullStr(e.Summary), nullStr(e.Description),
 		nullStr(e.Location), nullI64(e.StartMS), nullI64(e.EndMS), boolInt(e.AllDay),
-		nullStr(e.RRule), nullStr(e.ETag), nullStr(e.RawICS), e.FetchedAt)
+		nullStr(e.RRule), nullStr(e.ETag), nullStr(e.Href), nullStr(e.RawICS), e.FetchedAt)
 	if err != nil {
 		return fmt.Errorf("store: upsert external event %q: %w", e.UID, err)
 	}
@@ -315,6 +317,42 @@ func (s *Store) ListExternalEvents(ctx context.Context, startMS, endMS int64) ([
 		e.RawICS = strOrEmpty(raw)
 		e.FetchedAt = fetchedAt.Int64
 		out = append(out, e)
+	}
+	return out, rows.Err()
+}
+
+// ExternalEventBodies returns the cached fetch units of one calendar keyed by
+// href: {etag, raw ICS}. The sync engine hands this map to the read client so a
+// resource whose listing ETag did not change is reused instead of downloaded
+// again (WeCom answers calendar-query with hrefs only).
+func (s *Store) ExternalEventBodies(ctx context.Context, calendarID string) (map[string]ExternalEvent, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT href, etag, raw_ics FROM external_events
+		WHERE calendar_id = ? AND href IS NOT NULL AND href <> ''
+			AND raw_ics IS NOT NULL AND raw_ics <> ''`, calendarID)
+	if err != nil {
+		return nil, fmt.Errorf("store: list external bodies: %w", err)
+	}
+	defer rows.Close()
+	out := map[string]ExternalEvent{}
+	for rows.Next() {
+		var (
+			e    ExternalEvent
+			href sql.NullString
+			etag sql.NullString
+			raw  sql.NullString
+		)
+		if err := rows.Scan(&href, &etag, &raw); err != nil {
+			return nil, fmt.Errorf("store: scan external body: %w", err)
+		}
+		key := strOrEmpty(href)
+		if key == "" {
+			continue
+		}
+		e.Href = key
+		e.ETag = strOrEmpty(etag)
+		e.RawICS = strOrEmpty(raw)
+		out[key] = e
 	}
 	return out, rows.Err()
 }

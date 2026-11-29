@@ -6,7 +6,7 @@
 package store
 
 // SchemaVersion is the schema revision this build expects.
-const SchemaVersion = 4
+const SchemaVersion = 5
 
 // schemaVersionKey is the settings row holding the applied schema version.
 const schemaVersionKey = "schema_version"
@@ -198,6 +198,17 @@ var migrations = []migration{
 		version: 4,
 		stmts: []string{
 			`ALTER TABLE calendars ADD COLUMN color_override TEXT`,
+		},
+	},
+	{
+		// Incremental fetch: store the DAV href of every cached resource so a
+		// later round can reuse the body when the listing's ETag is unchanged.
+		// WeCom only returns hrefs, so this is what keeps its per-event GETs from
+		// dominating every sync round.
+		version: 5,
+		stmts: []string{
+			`ALTER TABLE external_events ADD COLUMN href TEXT`,
+			`CREATE INDEX ix_external_events_href ON external_events(calendar_id, href)`,
 		},
 	},
 }

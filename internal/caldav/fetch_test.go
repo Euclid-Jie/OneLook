@@ -97,8 +97,8 @@ func TestFetchEventsDeletedResourceIsSkipped(t *testing.T) {
 		if ev.Data == "" {
 			t.Fatalf("resource %q came back without a body", ev.Href)
 		}
-		if want := `"get` + pathOf(ev.Href) + `"`; ev.ETag != want {
-			t.Fatalf("resource %q etag = %q; want the GET etag %q", ev.Href, ev.ETag, want)
+		if want := `"e` + pathOf(ev.Href) + `"`; ev.ETag != want {
+			t.Fatalf("resource %q etag = %q; want the listing etag %q", ev.Href, ev.ETag, want)
 		}
 		hrefs = append(hrefs, pathOf(ev.Href))
 	}
@@ -176,8 +176,11 @@ func TestFetchEventsOtherGetFailuresStayFatal(t *testing.T) {
 			if errors.Is(err, ErrAllDeleted) {
 				t.Fatalf("err = %v; only 404 counts as deleted", err)
 			}
-			if n := rec.count(http.MethodGet); n != 1 {
-				t.Fatalf("GET count = %d; the first failure aborts the calendar", n)
+			if n := rec.count(http.MethodGet); n < 1 || n > len(hrefs) {
+				// The GETs of one listing run in parallel (bounded), so the
+				// canceled siblings may have been sent too — but never more than
+				// the listing itself.
+				t.Fatalf("GET count = %d; want 1..%d", n, len(hrefs))
 			}
 		})
 	}
@@ -304,5 +307,72 @@ func TestFetchEventsInlinedDataNeedsNoGet(t *testing.T) {
 	}
 	if got := rec.count(http.MethodGet); got != 0 {
 		t.Fatalf("GET count = %d; an inlined REPORT needs none", got)
+	}
+}
+
+// TestFetchEventsReusesUnchangedResources is the incremental-fetch contract:
+// the listing's ETag is enough to trust the stored body, so WeCom's per-event
+// GET is skipped for unchanged resources and only a changed ETag downloads.
+func TestFetchEventsReusesUnchangedResources(t *testing.T) {
+	hrefs := []string{"/calendar/one.ics", "/calendar/two.ics"}
+	srv, rec := newTestServer(t, func(_ *recorder, w http.ResponseWriter, r *http.Request) {
+		switch r.Method {
+		case MethodReport:
+			mustWrite(w, http.StatusMultiStatus, hrefOnlyReport(hrefs...))
+		case http.MethodGet:
+			w.Header().Set("Content-Type", "text/calendar; charset=utf-8")
+			w.Header().Set("ETag", `"e/calendar/two.ics"`)
+			_, _ = w.Write([]byte(eventTwo))
+		default:
+			http.NotFound(w, r)
+		}
+	})
+	from, to := fetchWindow()
+
+	cached := map[string]CachedResource{
+		srv.URL + hrefs[0]: {ETag: `"e/calendar/one.ics"`, Data: eventOne},
+	}
+	client, err := NewReadClient(SourceWeCom, srv.URL+"/calendar/", Credentials{},
+		WithHTTPClient(srv.Client()), WithResourceCache(cached))
+	if err != nil {
+		t.Fatalf("NewReadClient: %v", err)
+	}
+	events, err := client.FetchEvents(context.Background(), srv.URL+"/calendar/", from, to)
+	if err != nil {
+		t.Fatalf("FetchEvents: %v", err)
+	}
+	if len(events) != 2 {
+		t.Fatalf("events = %d; want 2 (one cached + one fetched)", len(events))
+	}
+	if n := rec.count(http.MethodGet); n != 1 {
+		t.Fatalf("GET count = %d; the unchanged resource must be served from the cache", n)
+	}
+	byHref := map[string]RawEvent{}
+	for _, e := range events {
+		byHref[e.Href] = e
+	}
+	if got := byHref[srv.URL+hrefs[0]]; got.Data != eventOne || got.ETag != `"e/calendar/one.ics"` {
+		t.Fatalf("cached resource = %+v", got)
+	}
+	if got := byHref[srv.URL+hrefs[1]]; got.Data != eventTwo {
+		t.Fatalf("fetched resource = %+v", got)
+	}
+
+	// A changed listing ETag invalidates the cache entry and forces a GET.
+	stale := map[string]CachedResource{
+		srv.URL + hrefs[0]: {ETag: `"old"`, Data: eventOne},
+	}
+	client, err = NewReadClient(SourceWeCom, srv.URL+"/calendar/", Credentials{},
+		WithHTTPClient(srv.Client()), WithResourceCache(stale))
+	if err != nil {
+		t.Fatalf("NewReadClient (stale): %v", err)
+	}
+	before := rec.count(http.MethodGet)
+	// The mock answers every GET with eventTwo: both resources are downloaded.
+	if _, err := client.FetchEvents(context.Background(), srv.URL+"/calendar/", from, to); err != nil {
+		t.Fatalf("FetchEvents (stale): %v", err)
+	}
+	if got := rec.count(http.MethodGet) - before; got != 2 {
+		t.Fatalf("GET count = %d; a changed ETag must re-download", got)
 	}
 }

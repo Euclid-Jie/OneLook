@@ -23,8 +23,34 @@ type Credentials struct {
 type Option func(*clientConfig)
 
 type clientConfig struct {
-	httpClient *http.Client
-	timeout    time.Duration
+	httpClient    *http.Client
+	timeout       time.Duration
+	resourceCache map[string]CachedResource
+	logf          func(format string, args ...any)
+}
+
+// CachedResource is one previously fetched DAV resource: the ETag the server
+// listed and the body stored with it. When the current listing reports the same
+// ETag, the body is reused instead of downloaded again.
+type CachedResource struct {
+	ETag string
+	Data string
+}
+
+// WithResourceCache supplies the per-calendar cache of FetchEvents. Hrefs that
+// are not in the map (or whose ETag changed) are downloaded as usual.
+// WithLogf mirrors the fetch diagnostics (reused / inline / GET counts) into
+// the app log. It is optional; tests leave it nil.
+func WithLogf(fn func(format string, args ...any)) Option {
+	return func(cfg *clientConfig) {
+		cfg.logf = fn
+	}
+}
+
+func WithResourceCache(cache map[string]CachedResource) Option {
+	return func(cfg *clientConfig) {
+		cfg.resourceCache = cache
+	}
 }
 
 // WithHTTPClient injects an HTTP client (used by tests).

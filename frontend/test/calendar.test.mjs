@@ -89,6 +89,24 @@ test('week view is a 7-column timegrid with an all-day row', () => {
   assert.equal(options.slotDuration, '00:30:00')
 })
 
+test('the grid opens at the earliest meeting of the week', () => {
+  const at = (h, m = 0) => new Date(2026, 11, 1, h, m, 0).getTime()
+  const event = (startMs) => ({
+    ...localOccurrence,
+    startMs,
+    endMs: startMs + HALF_HOUR,
+  })
+  // 12-01 06:30 → open at 06:00 (30 minutes of context, floored to the slot).
+  assert.equal(buildCalendarOptions({ occurrences: [event(at(6, 30))] }).scrollTime, '06:00:00')
+  // Late weeks keep the 08:00 default.
+  assert.equal(buildCalendarOptions({ occurrences: [event(at(9))] }).scrollTime, '08:00:00')
+  // No timed occurrence at all (only all-day) → default.
+  assert.equal(
+    buildCalendarOptions({ occurrences: [{ ...event(at(6, 30)), allDay: true }] }).scrollTime,
+    '08:00:00',
+  )
+})
+
 test('external events are read-only and never editable', () => {
   const event = toCalendarEvent(externalOccurrence)
   assert.equal(event.editable, false)

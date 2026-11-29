@@ -18,12 +18,13 @@ Windows 托盘日程软件：Go + Wails v2 + Vue 3 + FullCalendar。需求背景
 - 日历颜色：服务器颜色 + `calendars.color_override`（手动优先）；缺色时前端按 id 取稳定回退色。
 - 腾讯会议跳转只允许 `wemeet://page/inmeeting` 与 `meeting.tencent.com/dm|j`；Go 侧重建并校验 URL 后再交给 `ShellExecuteW`，不要把原文拼进命令行。
 - 拖拽规则：全天 → 时间格固定 30 分钟；时间格 → 全天占一整天。
+- 同步性能：日历读取/回读/企业微信 GET 并行；`external_events.href + etag` 用于增量复用，不要退回“每轮全量 GET”。
 
 ## 目录速查
 
 - `internal/caldav`：CalDAV 发现 / 只读抓取 / 写边界 / 颜色归一
 - `internal/sync`：同步轮、物化驱动、手机删除回读
-- `internal/store`：SQLite schema（当前 v4）与持久化
+- `internal/store`：SQLite schema（当前 v5）与持久化
 - `internal/shell`：Windows URL 启动（`ShellExecuteW`）
 - `frontend/src/lib`：纯函数模型（项目 / 系列 / 日历 / 会议 / 周视图），node 可测
 - `frontend/src/components`：FullCalendar 包装与各个弹窗

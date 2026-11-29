@@ -1,10 +1,10 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 
 import FullCalendar from '@fullcalendar/vue3'
 
 import { buildCalendarOptions } from '../lib/calendarOptions.js'
-import { dayLoads } from '../lib/weekView.js'
+import { dayLoads, scrollTimeFor, weekRangeMs } from '../lib/weekView.js'
 
 // Week grid built on FullCalendar v6 (timegrid + interaction), PLAN 8.1.
 const props = defineProps({
@@ -22,12 +22,18 @@ const calendarRef = ref(null)
 // Day loads drive the load strip of the custom day headers.
 const loads = computed(() => dayLoads(props.occurrences))
 
+// Visible week + the landing scroll: a 06:30 first meeting must not open on
+// 08:00. scrollTimeFor falls back to SCROLL_TIME_DEFAULT for late weeks.
+const weekRange = computed(() => weekRangeMs(props.initialDate || Date.now()))
+const scrollTime = computed(() => scrollTimeFor(props.occurrences, weekRange.value))
+
 const options = computed(() =>
   buildCalendarOptions({
     occurrences: props.occurrences,
     calendarColors: props.calendarColors,
     loads: loads.value,
     initialDate: props.initialDate,
+    scrollTime: scrollTime.value,
     handlers: {
       overrideOccurrence: (id, payload) => emit('override', { id, payload }),
       resetOccurrence: (id) => emit('reset', { id }),
@@ -42,6 +48,13 @@ const options = computed(() =>
 function api() {
   return calendarRef.value?.getApi?.() || null
 }
+
+// The scrollTime option only applies when the view is rendered; when a week's
+// occurrences arrive afterwards (or another week is opened), re-scroll once the
+// earliest meeting is known. The same-target case keeps the user's manual scroll.
+watch([scrollTime, () => props.initialDate], ([value]) => {
+  nextTick(() => api()?.scrollToTime?.(value))
+})
 
 defineExpose({
   prev: () => api()?.prev(),

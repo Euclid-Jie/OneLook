@@ -13,6 +13,7 @@ import {
   formatSyncTime,
   loadLabel,
   loadPercent,
+  scrollTimeFor,
 } from '../src/lib/weekView.js'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -33,6 +34,30 @@ test('week range is Monday 00:00 .. next Monday', () => {
 test('formatTime renders HH:MM', () => {
   const at = new Date(2026, 11, 1, 9, 5, 0).getTime()
   assert.equal(formatTime(at), '09:05')
+})
+
+test('scrollTimeFor follows the earliest meeting and never scrolls past 08:00', () => {
+  const range = weekRangeMs(new Date(2026, 11, 2)) // Mon 11-30 .. Mon 12-07
+  const at = (d, h, m = 0) => new Date(2026, 11, d, h, m).getTime()
+  const event = (startMs) => ({ startMs, endMs: startMs + 30 * 60 * 1000, allDay: false })
+
+  assert.equal(scrollTimeFor([], range), '08:00:00')
+  // 06:30 Monday is the user's earliest plan: open at 06:00, not 08:00.
+  assert.equal(scrollTimeFor([event(at(1, 6, 30))], range), '06:00:00')
+  assert.equal(scrollTimeFor([event(at(1, 9)), event(at(1, 6, 30))], range), '06:00:00')
+  // The half-hour padding is floored to the 30-minute slot and clamped.
+  assert.equal(scrollTimeFor([event(at(1, 6, 0))], range), '05:30:00')
+  assert.equal(scrollTimeFor([event(at(1, 8, 0))], range), '07:30:00')
+  assert.equal(scrollTimeFor([event(at(1, 9, 0))], range), '08:00:00')
+  assert.equal(scrollTimeFor([event(at(1, 0, 15))], range), '00:00:00')
+
+  // All-day plans and junk carry no clock time.
+  assert.equal(scrollTimeFor([{ ...event(at(1, 6, 30)), allDay: true }], range), '08:00:00')
+  assert.equal(scrollTimeFor([null, { startMs: 'x' }], range), '08:00:00')
+  assert.equal(scrollTimeFor(undefined, range), '08:00:00')
+
+  // An overnight event from the previous Sunday must not pull the grid to 23:00.
+  assert.equal(scrollTimeFor([event(at(29, 23, 30))], range), '08:00:00')
 })
 
 test('WeekCalendar.vue renders the week through FullCalendar timegrid', () => {
@@ -148,4 +173,35 @@ test('dayHeaderModel + dayHeaderHTML carry the weekday, date and load', () => {
   assert.match(dayHeaderHTML(allDayOnly), /全天 2 项/)
   assert.equal(dayHeaderModel(new Date('nope')), null)
   assert.equal(dayHeaderHTML(null), '')
+})
+
+test('the week opens 30 minutes before its earliest timed plan', () => {
+  const at = (d, h, m = 0) => new Date(2026, 10, d, h, m).getTime()
+  // 2026-11-30 .. 2026-12-07 (Monday-first).
+  const range = { startMs: at(30, 0), endMs: new Date(2026, 11, 7).getTime() }
+  const event = (startMs, extra = {}) => ({ startMs, allDay: false, ...extra })
+
+  assert.equal(scrollTimeFor([event(at(30, 6, 30))], range), '06:00:00')
+  assert.equal(scrollTimeFor([event(at(30, 6, 0))], range), '05:30:00')
+  // Rounded DOWN to the 30-minute slot, and clamped at midnight.
+  assert.equal(scrollTimeFor([event(at(30, 6, 40))], range), '06:00:00')
+  assert.equal(scrollTimeFor([event(at(30, 7, 0))], range), '06:30:00')
+  assert.equal(scrollTimeFor([event(at(30, 0, 10))], range), '00:00:00')
+  // Late weeks keep the 08:00 default instead of scrolling down.
+  assert.equal(scrollTimeFor([event(at(30, 9))], range), '08:00:00')
+  // All-day plans carry no clock time; events outside the week are ignored.
+  assert.equal(scrollTimeFor([event(at(30, 0), { allDay: true })], range), '08:00:00')
+  assert.equal(scrollTimeFor([event(new Date(2026, 10, 29, 5).getTime())], range), '08:00:00')
+  // No range still works; junk never throws.
+  assert.equal(scrollTimeFor([], null), '08:00:00')
+  assert.equal(scrollTimeFor([null, 'x', { startMs: 'nope' }]), '08:00:00')
+})
+
+test('the week view re-scrolls when the target or the week changes', () => {
+  const calendar = src('src', 'components', 'WeekCalendar.vue')
+  assert.ok(calendar.includes('scrollTimeFor'))
+  assert.ok(calendar.includes('watch([scrollTime, () => props.initialDate]'))
+  assert.ok(calendar.includes('scrollToTime'))
+  const optionsModule = src('src', 'lib', 'calendarOptions.js')
+  assert.ok(optionsModule.includes('scrollTime: scrollTime || scrollTimeFor(occurrences)'))
 })
