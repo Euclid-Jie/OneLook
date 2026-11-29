@@ -5,6 +5,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+	// Tests resolve TZIDs through the tz database; the embedded copy keeps them
+	// independent of the machine they run on.
+	_ "time/tzdata"
 )
 
 var cst = time.FixedZone("Asia/Shanghai", 8*3600)
@@ -145,6 +148,139 @@ END:VCALENDAR`
 	want := time.Date(2026, 11, 1, 2, 0, 0, 0, time.UTC) // 12:00 +1000
 	if !events[0].Start.Equal(want) {
 		t.Fatalf("Start = %s; want %s (latest observance +1000)", events[0].Start.UTC(), want)
+	}
+}
+
+// icloudShanghaiCalendar is a real iPhone (iOS 27) event: 2026-12-02 09:00-10:00
+// Asia/Shanghai. Apple ships the complete historic observance list for the zone,
+// and its last DAYLIGHT rule ended in 1991 — resolving the block with the plain
+// "latest DTSTART wins" rule read this event as 08:00 (TZOFFSETTO +0900).
+const icloudShanghaiCalendar = `BEGIN:VCALENDAR
+CALSCALE:GREGORIAN
+PRODID:-//Apple Inc.//iPhone OS 27.2.1//EN
+VERSION:2.0
+BEGIN:VEVENT
+CREATED:20261127T085402Z
+DTEND;TZID=Asia/Shanghai:20261202T100000
+DTSTAMP:20261127T085436Z
+DTSTART;TZID=Asia/Shanghai:20261202T090000
+LAST-MODIFIED:20261127T085435Z
+SEQUENCE:0
+SUMMARY:交子大道晨会
+UID:19151057-6A05-47BB-AC09-29443879D660
+TRANSP:OPAQUE
+END:VEVENT
+BEGIN:VTIMEZONE
+TZID:Asia/Shanghai
+X-LIC-LOCATION:Asia/Shanghai
+BEGIN:STANDARD
+DTSTART:19010101T000000
+RDATE:19010101T000000
+TZNAME:CST
+TZOFFSETFROM:+080543
+TZOFFSETTO:+0800
+END:STANDARD
+BEGIN:DAYLIGHT
+DTSTART:19400601T000000
+RDATE:19400601T000000
+RDATE:19410315T000000
+RDATE:19420131T000000
+RDATE:19460515T000000
+RDATE:19470415T000000
+RDATE:19860504T020000
+TZNAME:CDT
+TZOFFSETFROM:+0800
+TZOFFSETTO:+0900
+END:DAYLIGHT
+BEGIN:STANDARD
+DTSTART:19401012T235959
+RDATE:19401012T235959
+RDATE:19411101T235959
+RDATE:19450901T235959
+RDATE:19460930T235959
+RDATE:19471031T235959
+RDATE:19480930T235959
+RDATE:19490528T000000
+TZNAME:CST
+TZOFFSETFROM:+0900
+TZOFFSETTO:+0800
+END:STANDARD
+BEGIN:DAYLIGHT
+DTSTART:19480501T000000
+RRULE:FREQ=YEARLY;UNTIL=19490430T160000Z;BYMONTH=5
+TZNAME:CDT
+TZOFFSETFROM:+0800
+TZOFFSETTO:+0900
+END:DAYLIGHT
+BEGIN:STANDARD
+DTSTART:19860914T020000
+RRULE:FREQ=YEARLY;UNTIL=19910914T170000Z;BYMONTH=9;BYMONTHDAY=11,12,13,14,15,16,17;BYDAY=SU
+TZNAME:CST
+TZOFFSETFROM:+0900
+TZOFFSETTO:+0800
+END:STANDARD
+BEGIN:DAYLIGHT
+DTSTART:19870412T020000
+RRULE:FREQ=YEARLY;UNTIL=19910413T180000Z;BYMONTH=4;BYMONTHDAY=11,12,13,14,15,16,17;BYDAY=SU
+TZNAME:CDT
+TZOFFSETFROM:+0800
+TZOFFSETTO:+0900
+END:DAYLIGHT
+END:VTIMEZONE
+END:VCALENDAR`
+
+func TestICSParseICloudHistoricTimezone(t *testing.T) {
+	events, err := ParseCalendar(icloudShanghaiCalendar, cst)
+	if err != nil {
+		t.Fatalf("ParseCalendar: %v", err)
+	}
+	ev := events[0]
+	want := time.Date(2026, 12, 2, 1, 0, 0, 0, time.UTC) // 09:00 +0800
+	if !ev.Start.Equal(want) {
+		t.Fatalf("Start = %s; want %s (Asia/Shanghai is +0800 in 2026)", ev.Start.UTC(), want)
+	}
+	if got := ev.StartDate; got != "2026-12-02" {
+		t.Fatalf("StartDate = %s; want 2026-12-02", got)
+	}
+	if got := ev.End.Sub(ev.Start); got != time.Hour {
+		t.Fatalf("duration = %v; want 1h", got)
+	}
+}
+
+// A non-IANA TZID whose block only carries X-LIC-LOCATION still resolves, and it
+// resolves by WALL CLOCK: New York is -04:00 in July and -05:00 in December.
+func TestICSParseXLicLocationFallback(t *testing.T) {
+	raw := `BEGIN:VCALENDAR
+VERSION:2.0
+BEGIN:VTIMEZONE
+TZID:My/Opaque Zone
+X-LIC-LOCATION:America/New_York
+END:VTIMEZONE
+BEGIN:VEVENT
+UID:evt-ny
+SUMMARY:ny item
+DTSTART;TZID=My/Opaque Zone:20261202T090000
+DTEND;TZID=My/Opaque Zone:20261202T100000
+END:VEVENT
+END:VCALENDAR`
+
+	events, err := ParseCalendar(raw, cst)
+	if err != nil {
+		t.Fatalf("ParseCalendar: %v", err)
+	}
+	want := time.Date(2026, 12, 2, 14, 0, 0, 0, time.UTC) // 09:00 -0500
+	if !events[0].Start.Equal(want) {
+		t.Fatalf("Start = %s; want %s", events[0].Start.UTC(), want)
+	}
+
+	summer := strings.ReplaceAll(raw, "20261202T", "20260701T")
+	events, err = ParseCalendar(summer, cst)
+	if err != nil {
+		t.Fatalf("ParseCalendar (summer): %v", err)
+	}
+	want = time.Date(2026, 7, 1, 13, 0, 0, 0, time.UTC) // 09:00 -0400
+	if !events[0].Start.Equal(want) {
+		t.Fatalf("summer Start = %s; want %s", events[0].Start.UTC(), want)
 	}
 }
 

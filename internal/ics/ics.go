@@ -404,7 +404,9 @@ func resolveDateTime(p property, zones zoneRegistry, loc *time.Location) (t time
 		return utc, false, utc.In(loc).Format("2006-01-02"), nil
 	}
 
-	if tzid := p.param("TZID"); tzid != "" {
+	// TZID keeps its original case here: IANA names are case-sensitive, and an
+	// upper-cased "ASIA/SHANGHAI" is not a zone the tz database knows.
+	if tzid := strings.TrimSpace(p.Params["TZID"]); tzid != "" {
 		offset, err := zones.offsetFor(tzid, naive)
 		if err != nil {
 			return time.Time{}, false, "", err

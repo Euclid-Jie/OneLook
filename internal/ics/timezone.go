@@ -7,11 +7,16 @@ import (
 	"time"
 )
 
-// zoneRegistry maps TZID to the observances declared by an embedded VTIMEZONE.
-//
-// WeCom publishes TZID=TZ08 with a VTIMEZONE block; there is no such IANA zone,
-// so the offset MUST come from the embedded block.
-type zoneRegistry map[string][]observance
+// zoneRegistry holds the observances declared by the VTIMEZONE blocks of one
+// VCALENDAR. WeCom publishes TZID=TZ08 with such a block; there is no such IANA
+// zone, so for those TZIDs the offset MUST come from the embedded block.
+type zoneRegistry struct {
+	// observances are keyed by the upper-cased TZID.
+	observances map[string][]observance
+	// ianaNames maps an upper-cased TZID to its X-LIC-LOCATION, i.e. the IANA
+	// name the publisher had in mind (Apple always writes one).
+	ianaNames map[string]string
+}
 
 type observance struct {
 	start      time.Time // naive wall-clock start of this observance
@@ -20,47 +25,80 @@ type observance struct {
 }
 
 // offsetFor resolves the UTC offset that applies at the given wall clock time.
+//
+// A TZID the tz database knows wins over its embedded VTIMEZONE. Apple ships the
+// complete historic observance list for Asia/Shanghai (the DAYLIGHT blocks end in
+// 1991), and reading those blocks without expanding their RDATE/RRULE onsets
+// keeps handing back the 1987 DAYLIGHT onset — 09:00 Shanghai would be read as
+// +09:00 and displayed one hour early. The embedded block stays authoritative for
+// TZIDs no tz database knows (WeCom's TZ08), with X-LIC-LOCATION as the last
+// resort when that block carries no usable STANDARD/DAYLIGHT entry.
 func (z zoneRegistry) offsetFor(tzid string, naive time.Time) (time.Duration, error) {
-	obs, ok := z[strings.ToUpper(tzid)]
-	if !ok || len(obs) == 0 {
-		// Fall back to the system tz database for ordinary IANA names.
-		if loc, err := time.LoadLocation(tzid); err == nil {
-			_, offset := naive.In(loc).Zone()
-			return time.Duration(offset) * time.Second, nil
-		}
-		return 0, fmt.Errorf("%w: %q (no embedded VTIMEZONE and not an IANA zone)", ErrUnknownTimezone, tzid)
+	if offset, ok := ianaOffset(tzid, naive); ok {
+		return offset, nil
 	}
-	best := obs[0]
-	for _, o := range obs {
-		if !o.start.After(naive) && !o.start.Before(best.start) {
-			best = o
+	key := strings.ToUpper(tzid)
+	if obs := z.observances[key]; len(obs) > 0 {
+		best := obs[0]
+		for _, o := range obs {
+			if !o.start.After(naive) && !o.start.Before(best.start) {
+				best = o
+			}
+		}
+		return best.offsetTo, nil
+	}
+	if name := z.ianaNames[key]; name != "" {
+		if offset, ok := ianaOffset(name, naive); ok {
+			return offset, nil
 		}
 	}
-	return best.offsetTo, nil
+	return 0, fmt.Errorf("%w: %q (no embedded VTIMEZONE and not an IANA zone)", ErrUnknownTimezone, tzid)
+}
+
+// ianaOffset resolves the offset of an IANA zone at a WALL CLOCK time. The
+// instant is not what the ICS line carries: "20261202T090000" is the clock on
+// the wall, so the zone has to be asked about that same wall clock.
+func ianaOffset(name string, naive time.Time) (time.Duration, bool) {
+	loc, err := time.LoadLocation(name)
+	if err != nil {
+		return 0, false
+	}
+	_, offset := time.Date(naive.Year(), naive.Month(), naive.Day(),
+		naive.Hour(), naive.Minute(), naive.Second(), 0, loc).Zone()
+	return time.Duration(offset) * time.Second, true
 }
 
 // buildZoneRegistry collects VTIMEZONE blocks of one VCALENDAR.
 func buildZoneRegistry(cal rawComponent) zoneRegistry {
-	reg := zoneRegistry{}
+	reg := zoneRegistry{
+		observances: map[string][]observance{},
+		ianaNames:   map[string]string{},
+	}
 	for _, kid := range cal.Kids {
 		if !strings.EqualFold(kid.Name, "VTIMEZONE") {
 			continue
 		}
-		var tzid string
+		var tzid, ianaName string
 		for _, p := range kid.Props {
-			if strings.EqualFold(p.Name, "TZID") {
+			switch strings.ToUpper(p.Name) {
+			case "TZID":
 				tzid = strings.ToUpper(strings.TrimSpace(p.Value))
+			case "X-LIC-LOCATION":
+				ianaName = strings.TrimSpace(p.Value)
 			}
 		}
 		if tzid == "" {
 			continue
+		}
+		if ianaName != "" {
+			reg.ianaNames[tzid] = ianaName
 		}
 		for _, sub := range kid.Kids {
 			switch strings.ToUpper(sub.Name) {
 			case "STANDARD", "DAYLIGHT":
 				obs, ok := observanceFrom(sub)
 				if ok {
-					reg[tzid] = append(reg[tzid], obs)
+					reg.observances[tzid] = append(reg.observances[tzid], obs)
 				}
 			}
 		}

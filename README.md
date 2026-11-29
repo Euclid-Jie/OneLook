@@ -109,6 +109,7 @@ go test ./...
 - 只物化未来两周；窗口外的历史行保留但不再更新。
 - 某些企业微信日历的 CalDAV 对象取不到正文（列表有条目、逐条 GET 404），只能取消勾选。
 - 项目是归档不是筛选：已归档项目目前仍会物化和推送，暂不支持「归档 = 停推」。
+- 只读日历的刷新不会重绘当前周视图：定时同步更新缓存后，点「上一周/下一周」或「立即同步」才看到手机端的新时间（只有本地计划的物化变化会推送 `occurrence:changed`）。
 
 ## 技术栈
 
@@ -119,7 +120,7 @@ Go 1.23+ · Wails v2 · Vue 3 · Vite · Pinia · FullCalendar 6 · modernc.org/
 ```
 main.go / app.go / tray.go / window.go / scheduler.go   应用入口、Wails bindings、托盘、同步定时器
 internal/caldav     CalDAV 发现、只读抓取、写入边界、颜色归一
-internal/ics        ICS 解析/生成、VTIMEZONE（含 TZ08）
+internal/ics        ICS 解析/生成、时区（IANA 优先，VTIMEZONE 兜底 TZ08）
 internal/recurrence 循环规则展开、窗口物化、单次移动/跳过
 internal/store      SQLite schema（v5）与持久化
 internal/sync       同步轮、外部日历读取、写日历回读

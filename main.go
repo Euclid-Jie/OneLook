@@ -9,6 +9,10 @@ import (
 	"embed"
 	"os"
 	"runtime"
+	// The tz database travels with the exe: TZID values are resolved through
+	// time.LoadLocation, and a machine without Go's zoneinfo.zip would otherwise
+	// fall back to the (historian-incomplete) embedded VTIMEZONE.
+	_ "time/tzdata"
 
 	"github.com/getlantern/systray"
 	"github.com/wailsapp/wails/v2"
