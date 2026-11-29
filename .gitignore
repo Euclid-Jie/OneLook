@@ -1,0 +1,20 @@
+# Ignored unless explicitly re-included below.
+key.txt
+
+# Index / build outputs
+.codegraph/
+build/bin/
+node_modules/
+frontend/node_modules/
+
+# Frontend bundle: every built file stays out of git, but the directory itself
+# (and its .gitkeep) must exist because main.go embeds it with //go:embed.
+frontend/dist/*
+!frontend/dist/.gitkeep
+
+# Local data and logs
+*.db
+*.db-shm
+*.db-wal
+*.log
+logs/

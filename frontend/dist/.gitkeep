@@ -1,0 +1,5 @@
+Keep this directory in git.
+
+main.go embeds `all:frontend/dist` with //go:embed, which fails at compile time
+when the directory does not exist. `npm --prefix frontend run build` (or
+`wails build`) fills it with the real bundle.

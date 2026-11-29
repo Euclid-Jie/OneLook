@@ -1,0 +1,1167 @@
+/* OneLook — compact desktop layout.
+ *
+ * One look at a week, no full-screen window (default 1100x720). Everything is
+ * driven by the design tokens below: colors, radii, shadows, spacing and the
+ * three layout sizes (toolbar 44px, sidebar 160/40px, all-day row 28px). A theme
+ * switch (light / dark / system) only flips the `:root` token block, so no UI
+ * framework and no theme library is involved.
+ */
+
+:root {
+  color-scheme: light;
+  font-family: 'Segoe UI', 'Microsoft YaHei', system-ui, sans-serif;
+
+  /* ---- type ---- */
+  --ol-font-size: 13px;
+  --ol-line-height: 1.35;
+  --ol-font-size-small: 12px;
+  --ol-font-size-week: 12px; /* week grid cells */
+  --ol-font-size-tiny: 11px;
+
+  /* ---- spacing (4 / 8 / 12) ---- */
+  --ol-space-1: 4px;
+  --ol-space-2: 8px;
+  --ol-space-3: 12px;
+
+  /* ---- layout ---- */
+  --ol-toolbar-height: 44px;
+  --ol-sidebar-width: 160px;
+  --ol-sidebar-collapsed: 40px;
+  --ol-allday-height: 28px;
+
+  /* ---- colors ---- */
+  --ol-bg: #f4f6f9;
+  --ol-surface: #ffffff;
+  --ol-surface-2: #f7f8fa;
+  --ol-surface-3: #eef1f6;
+  --ol-border: #dde1e8;
+  --ol-border-soft: #eef1f5;
+  --ol-text: #1d2129;
+  --ol-text-muted: #6b7280;
+  --ol-text-faint: #9aa3b2;
+  --ol-accent: #2f6fed;
+  --ol-accent-weak: #eef2ff;
+  --ol-accent-text: #ffffff;
+  --ol-danger: #d6363b;
+  --ol-danger-weak: #fde8e8;
+  --ol-danger-text: #9b1c1c;
+  --ol-warn-weak: #fff7e6;
+  --ol-warn-text: #8a5a00;
+  --ol-warn-border: #f5c26b;
+  --ol-local-event: #2f6fed;
+  --ol-readonly-bg: #eef1f6;
+  --ol-readonly-border: #c3cbd8;
+  --ol-readonly-text: #4a5464;
+
+  /* ---- shape ---- */
+  --ol-radius-sm: 4px;
+  --ol-radius: 6px;
+  --ol-radius-lg: 10px;
+  --ol-shadow-1: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --ol-shadow-2: 0 10px 24px rgba(15, 23, 42, 0.16);
+  --ol-shadow-3: 0 18px 44px rgba(15, 23, 42, 0.22);
+
+  font-size: var(--ol-font-size);
+  line-height: var(--ol-line-height);
+}
+
+/* Dark tokens apply when the setting says so, or when the system is dark and
+ * the setting says "system". `light` always wins. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --ol-bg: #16181d;
+  --ol-surface: #1d2027;
+  --ol-surface-2: #23262e;
+  --ol-surface-3: #282c35;
+  --ol-border: #2c313a;
+  --ol-border-soft: #262a32;
+  --ol-text: #e6e8ee;
+  --ol-text-muted: #9aa3b2;
+  --ol-text-faint: #7b8494;
+  --ol-accent: #6c9bff;
+  --ol-accent-weak: #22304d;
+  --ol-accent-text: #0b1020;
+  --ol-danger: #f0646a;
+  --ol-danger-weak: #40222a;
+  --ol-danger-text: #ffc9c9;
+  --ol-warn-weak: #2f2a1c;
+  --ol-warn-text: #f1d38a;
+  --ol-warn-border: #6b5620;
+  --ol-local-event: #3d7bf5;
+  --ol-readonly-bg: #2a2f38;
+  --ol-readonly-border: #3d434e;
+  --ol-readonly-text: #c3cad6;
+  --ol-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --ol-shadow-2: 0 10px 24px rgba(0, 0, 0, 0.45);
+  --ol-shadow-3: 0 18px 44px rgba(0, 0, 0, 0.55);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+    --ol-bg: #16181d;
+    --ol-surface: #1d2027;
+    --ol-surface-2: #23262e;
+    --ol-surface-3: #282c35;
+    --ol-border: #2c313a;
+    --ol-border-soft: #262a32;
+    --ol-text: #e6e8ee;
+    --ol-text-muted: #9aa3b2;
+    --ol-text-faint: #7b8494;
+    --ol-accent: #6c9bff;
+    --ol-accent-weak: #22304d;
+    --ol-accent-text: #0b1020;
+    --ol-danger: #f0646a;
+    --ol-danger-weak: #40222a;
+    --ol-danger-text: #ffc9c9;
+    --ol-warn-weak: #2f2a1c;
+    --ol-warn-text: #f1d38a;
+    --ol-warn-border: #6b5620;
+    --ol-local-event: #3d7bf5;
+    --ol-readonly-bg: #2a2f38;
+    --ol-readonly-border: #3d434e;
+    --ol-readonly-text: #c3cad6;
+    --ol-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --ol-shadow-2: 0 10px 24px rgba(0, 0, 0, 0.45);
+    --ol-shadow-3: 0 18px 44px rgba(0, 0, 0, 0.55);
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--ol-bg);
+  color: var(--ol-text);
+  font-size: var(--ol-font-size);
+  line-height: var(--ol-line-height);
+}
+
+button {
+  font: inherit;
+  line-height: var(--ol-line-height);
+}
+
+code {
+  font-size: var(--ol-font-size-small);
+}
+
+/* ------------------------------------------------------------- app shell */
+
+.app-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
+}
+
+/* Toolbar: range + prev/today/next + sync state + sync + skipped + settings.
+ * One 44px row keeps the information density high without crowding. */
+.app-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--ol-space-2);
+  height: var(--ol-toolbar-height);
+  padding: 0 var(--ol-space-3);
+  border-bottom: 1px solid var(--ol-border);
+  background: var(--ol-surface);
+  box-shadow: var(--ol-shadow-1);
+  flex: none;
+}
+
+.app-title {
+  display: flex;
+  align-items: baseline;
+  gap: var(--ol-space-2);
+  white-space: nowrap;
+}
+
+.app-title strong {
+  font-size: 14px;
+  letter-spacing: 0.01em;
+}
+
+.app-range {
+  color: var(--ol-text-muted);
+  font-size: var(--ol-font-size-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.app-nav {
+  display: flex;
+  gap: var(--ol-space-1);
+}
+
+.app-status {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--ol-space-2);
+  font-size: var(--ol-font-size-small);
+  color: var(--ol-text-muted);
+}
+
+.app-status .dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ol-accent);
+  flex: none;
+}
+
+.app-status[data-state='syncing'] .dot {
+  background: #e8a31c;
+}
+
+.app-status[data-state='error'] .dot {
+  background: var(--ol-danger);
+}
+
+.app-status .pending {
+  color: var(--ol-warn-text);
+}
+
+.app-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+/* Sidebar: 160px open, 40px folded (remembered in localStorage). */
+.app-sidebar {
+  width: var(--ol-sidebar-width);
+  flex: none;
+  border-right: 1px solid var(--ol-border);
+  background: var(--ol-surface);
+  padding: var(--ol-space-2) var(--ol-space-2) var(--ol-space-3);
+  overflow-y: auto;
+  overflow-x: hidden;
+  transition: width 0.12s ease;
+}
+
+.app-sidebar.is-collapsed {
+  width: var(--ol-sidebar-collapsed);
+  padding: var(--ol-space-2) var(--ol-space-1);
+}
+
+.sidebar-head {
+  display: flex;
+  align-items: center;
+  gap: var(--ol-space-1);
+  margin-bottom: var(--ol-space-1);
+}
+
+.sidebar-head h3 {
+  margin: 0;
+  font-size: var(--ol-font-size-small);
+  font-weight: 600;
+  color: var(--ol-text-muted);
+  white-space: nowrap;
+}
+
+.sidebar-toggle {
+  border: 1px solid var(--ol-border);
+  background: var(--ol-surface-2);
+  color: var(--ol-text-muted);
+  border-radius: var(--ol-radius-sm);
+  width: 20px;
+  height: 20px;
+  line-height: 1;
+  padding: 0;
+  cursor: pointer;
+  flex: none;
+}
+
+.sidebar-toggle:hover {
+  border-color: var(--ol-accent);
+  color: var(--ol-accent);
+}
+
+.calendar-list {
+  list-style: none;
+  margin: var(--ol-space-1) 0 0;
+  padding: 0;
+}
+
+.calendar-item {
+  display: flex;
+  align-items: center;
+  gap: var(--ol-space-1);
+  padding: 3px var(--ol-space-1);
+  border-radius: var(--ol-radius-sm);
+  font-size: var(--ol-font-size-small);
+  min-width: 0;
+}
+
+.calendar-item:hover {
+  background: var(--ol-surface-2);
+}
+
+.calendar-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.app-sidebar.is-collapsed .calendar-item {
+  justify-content: center;
+  padding: 3px 0;
+}
+
+.swatch {
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+  background: var(--ol-accent);
+  flex: none;
+}
+
+.badge,
+.count {
+  margin-left: auto;
+  font-size: var(--ol-font-size-tiny);
+  color: var(--ol-text-muted);
+  border: 1px solid var(--ol-border);
+  border-radius: 999px;
+  padding: 0 5px;
+  flex: none;
+}
+
+.calendar-empty,
+.sidebar-note {
+  color: var(--ol-text-faint);
+  font-size: var(--ol-font-size-tiny);
+  margin: var(--ol-space-2) 0 0;
+  line-height: 1.4;
+}
+
+.app-main {
+  flex: 1;
+  min-width: 0;
+  padding: var(--ol-space-2);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ol-space-1);
+  background: var(--ol-bg);
+}
+
+.notice {
+  margin: 0 0 var(--ol-space-1);
+  padding: var(--ol-space-1) var(--ol-space-2);
+  border-radius: var(--ol-radius);
+  background: var(--ol-accent-weak);
+  color: var(--ol-accent);
+  font-size: var(--ol-font-size-small);
+}
+
+.notice-error {
+  background: var(--ol-danger-weak);
+  color: var(--ol-danger-text);
+}
+
+.notice-warn {
+  background: var(--ol-warn-weak);
+  color: var(--ol-warn-text);
+  padding-left: var(--ol-space-3);
+}
+
+/* --- week grid: FullCalendar v6 timegrid, 7 columns + all-day row --- */
+
+.week-calendar {
+  background: var(--ol-surface);
+  border: 1px solid var(--ol-border);
+  border-radius: var(--ol-radius);
+  overflow: hidden;
+  flex: 1;
+  min-height: 300px;
+}
+
+.week-calendar .fc {
+  --fc-border-color: var(--ol-border-soft);
+  --fc-page-bg-color: var(--ol-surface);
+  --fc-neutral-bg-color: var(--ol-surface-2);
+  --fc-today-bg-color: var(--ol-accent-weak);
+  --fc-now-indicator-color: var(--ol-danger);
+  height: 100%;
+  font-size: var(--ol-font-size-week);
+  line-height: var(--ol-line-height);
+}
+
+.week-calendar .fc-theme-standard td,
+.week-calendar .fc-theme-standard th {
+  border-color: var(--ol-border-soft);
+}
+
+.week-calendar .fc-col-header-cell {
+  background: var(--ol-surface-2);
+}
+
+.week-calendar .fc-col-header-cell-cushion,
+.week-calendar .fc-daygrid-day-number {
+  color: var(--ol-text-muted);
+  text-decoration: none;
+  padding: 2px var(--ol-space-1);
+}
+
+.week-calendar .fc-timegrid-slot {
+  height: 20px;
+}
+
+.week-calendar .fc-timegrid-slot-label-cushion {
+  font-size: var(--ol-font-size-tiny);
+  color: var(--ol-text-faint);
+}
+
+/* All-day row: 28px base, grown by its events instead of collapsing them into a
+ * "+N more" link, so no event is ever cut off. */
+.week-calendar .fc .fc-daygrid-day-frame {
+  min-height: var(--ol-allday-height);
+}
+
+.week-calendar .fc .fc-daygrid-day-events {
+  max-height: none;
+  overflow: visible;
+}
+
+.week-calendar .fc .fc-daygrid-event {
+  white-space: normal;
+}
+
+.week-calendar .fc-event {
+  border-radius: var(--ol-radius-sm);
+  padding: 0 2px;
+}
+
+/* Local plans: solid, editable, draggable. */
+.week-calendar .ol-event-local {
+  background: var(--ol-local-event);
+  border: 0;
+  border-radius: var(--ol-radius-sm);
+  color: var(--ol-accent-text);
+  cursor: pointer;
+}
+
+.week-calendar .ol-event-local .fc-event-main {
+  color: var(--ol-accent-text);
+}
+
+.week-calendar .ol-event-overridden {
+  outline: 1px dashed rgba(255, 255, 255, 0.7);
+}
+
+/* External events: light, read-only (PLAN 6.3) and never editable. The 「只读」
+ * marker is painted by CSS so no data has to be faked into the title. */
+.week-calendar .ol-event-external {
+  background: var(--ol-readonly-bg);
+  border: 1px dashed var(--ol-readonly-border);
+  border-radius: var(--ol-radius-sm);
+  color: var(--ol-readonly-text);
+  font-style: italic;
+  cursor: default;
+  box-shadow: none;
+}
+
+.week-calendar .ol-event-external .fc-event-main {
+  position: relative;
+  color: var(--ol-readonly-text);
+  padding-right: 26px;
+}
+
+.week-calendar .ol-event-external .fc-event-main::after {
+  content: '只读';
+  position: absolute;
+  top: 0;
+  right: 1px;
+  padding: 0 2px;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  font-size: 10px;
+  font-style: normal;
+  line-height: 1.4;
+  opacity: 0.75;
+}
+
+/* --- 「已跳过」 panel (PLAN 4.4) --- */
+
+.skipped-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 44;
+}
+
+.skipped-panel {
+  position: fixed;
+  top: calc(var(--ol-toolbar-height) + var(--ol-space-1));
+  right: var(--ol-space-3);
+  z-index: 45;
+  width: min(360px, calc(100vw - 24px));
+  max-height: min(56vh, 420px);
+  display: flex;
+  flex-direction: column;
+  background: var(--ol-surface);
+  border: 1px solid var(--ol-border);
+  border-radius: var(--ol-radius-lg);
+  box-shadow: var(--ol-shadow-2);
+  overflow: hidden;
+}
+
+.skipped-head {
+  display: flex;
+  align-items: center;
+  gap: var(--ol-space-2);
+  padding: var(--ol-space-2) var(--ol-space-3);
+  border-bottom: 1px solid var(--ol-border-soft);
+  flex: none;
+}
+
+.skipped-head h2 {
+  margin: 0;
+  font-size: var(--ol-font-size);
+  font-weight: 600;
+}
+
+.skipped-count {
+  font-size: var(--ol-font-size-tiny);
+  color: var(--ol-text-muted);
+  border: 1px solid var(--ol-border);
+  border-radius: 999px;
+  padding: 0 6px;
+}
+
+.skipped-list {
+  list-style: none;
+  margin: 0;
+  padding: var(--ol-space-1) 0;
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+}
+
+.skipped-item {
+  display: flex;
+  align-items: center;
+  gap: var(--ol-space-2);
+  padding: var(--ol-space-2) var(--ol-space-3);
+  border-bottom: 1px solid var(--ol-border-soft);
+}
+
+.skipped-item:last-child {
+  border-bottom: 0;
+}
+
+.skipped-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.skipped-title {
+  font-size: var(--ol-font-size);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.skipped-slot {
+  font-size: var(--ol-font-size-tiny);
+  color: var(--ol-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.skipped-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  flex: none;
+}
+
+.skipped-reason {
+  font-size: var(--ol-font-size-tiny);
+  color: var(--ol-text-faint);
+  white-space: nowrap;
+}
+
+.skipped-item[data-skip-reason='phone_deleted'] .skipped-reason {
+  color: var(--ol-warn-text);
+}
+
+.skipped-empty {
+  margin: 0;
+  padding: var(--ol-space-3);
+  color: var(--ol-text-faint);
+  font-size: var(--ol-font-size-small);
+}
+
+/* --- popup menu of a local occurrence --- */
+
+.oc-menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+}
+
+.oc-menu {
+  position: fixed;
+  z-index: 41;
+  min-width: 168px;
+  background: var(--ol-surface);
+  border: 1px solid var(--ol-border);
+  border-radius: var(--ol-radius);
+  box-shadow: var(--ol-shadow-2);
+  padding: var(--ol-space-1);
+}
+
+.oc-menu-title {
+  margin: var(--ol-space-1) var(--ol-space-2) 3px;
+  font-size: var(--ol-font-size-tiny);
+  color: var(--ol-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.oc-menu-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  border-radius: var(--ol-radius-sm);
+  padding: 5px var(--ol-space-2);
+  font-size: var(--ol-font-size-small);
+  cursor: pointer;
+}
+
+.oc-menu-item:hover {
+  background: var(--ol-accent-weak);
+}
+
+.oc-menu-item.is-danger {
+  color: var(--ol-danger);
+}
+
+.oc-menu-item.is-disabled,
+.oc-menu-item:disabled {
+  color: var(--ol-text-faint);
+  cursor: not-allowed;
+}
+
+.oc-menu-item:disabled:hover {
+  background: transparent;
+}
+
+/* --- dialogs: compact, never full screen --- */
+
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(15, 23, 42, 0.34);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--ol-space-3);
+}
+
+.dialog {
+  background: var(--ol-surface);
+  color: var(--ol-text);
+  border-radius: var(--ol-radius-lg);
+  border: 1px solid var(--ol-border);
+  box-shadow: var(--ol-shadow-3);
+  width: min(680px, 100%);
+  max-height: calc(100vh - 24px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.dialog-small {
+  width: min(420px, 100%);
+}
+
+.dialog-settings {
+  width: min(720px, 100%);
+}
+
+.dialog-series {
+  width: min(640px, 100%);
+}
+
+.dialog-head {
+  display: flex;
+  align-items: center;
+  gap: var(--ol-space-2);
+  padding: var(--ol-space-2) var(--ol-space-3);
+  border-bottom: 1px solid var(--ol-border-soft);
+  flex: none;
+}
+
+.dialog-head h2 {
+  margin: 0;
+  font-size: var(--ol-font-size);
+  font-weight: 600;
+}
+
+.dialog-close {
+  margin-left: auto;
+  border: 0;
+  background: transparent;
+  color: var(--ol-text-muted);
+  font-size: 16px;
+  line-height: 1;
+  padding: 2px 4px;
+  border-radius: var(--ol-radius-sm);
+  cursor: pointer;
+}
+
+.dialog-close:hover {
+  background: var(--ol-surface-2);
+  color: var(--ol-text);
+}
+
+.dialog-body {
+  padding: var(--ol-space-3);
+  overflow-y: auto;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.dialog-foot {
+  display: flex;
+  gap: var(--ol-space-2);
+  align-items: center;
+  padding: var(--ol-space-2) var(--ol-space-3);
+  border-top: 1px solid var(--ol-border-soft);
+  flex: none;
+}
+
+.dialog-hint {
+  color: var(--ol-text-muted);
+  font-size: var(--ol-font-size-small);
+  margin: var(--ol-space-1) 0;
+  line-height: 1.4;
+}
+
+.dialog-hint code {
+  font-size: var(--ol-font-size-tiny);
+  background: var(--ol-surface-3);
+  border-radius: var(--ol-radius-sm);
+  padding: 0 4px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: var(--ol-space-2);
+  flex: 1;
+  min-width: 0;
+}
+
+.field > span {
+  font-size: var(--ol-font-size-tiny);
+  color: var(--ol-text-muted);
+}
+
+.field input,
+.field select,
+.field textarea {
+  font: inherit;
+  font-size: var(--ol-font-size-small);
+  padding: 3px 6px;
+  border: 1px solid var(--ol-border);
+  border-radius: var(--ol-radius-sm);
+  background: var(--ol-surface);
+  color: inherit;
+}
+
+.field input:focus,
+.field select:focus,
+.field textarea:focus {
+  outline: 2px solid var(--ol-accent-weak);
+  border-color: var(--ol-accent);
+}
+
+.field-inline {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--ol-space-1);
+  flex: none;
+}
+
+.field-inline > span {
+  white-space: nowrap;
+}
+
+.field-row {
+  display: flex;
+  gap: var(--ol-space-2);
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+
+.field-check {
+  display: flex;
+  align-items: center;
+  gap: var(--ol-space-1);
+  font-size: var(--ol-font-size-small);
+}
+
+.field-group {
+  border: 1px solid var(--ol-border-soft);
+  border-radius: var(--ol-radius);
+  padding: var(--ol-space-2) var(--ol-space-3) var(--ol-space-1);
+  margin: 0 0 var(--ol-space-2);
+}
+
+.field-group legend {
+  font-size: var(--ol-font-size-tiny);
+  color: var(--ol-text-muted);
+  padding: 0 var(--ol-space-1);
+}
+
+.preset-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: var(--ol-space-1) var(--ol-space-3);
+  margin-bottom: var(--ol-space-1);
+}
+
+.preset-option {
+  display: flex;
+  align-items: center;
+  gap: var(--ol-space-1);
+  font-size: var(--ol-font-size-small);
+}
+
+.weekday-row {
+  gap: var(--ol-space-3);
+}
+
+.weekday-option {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-size: var(--ol-font-size-small);
+}
+
+.preview-list {
+  margin: var(--ol-space-1) 0;
+  padding-left: 18px;
+  font-size: var(--ol-font-size-small);
+}
+
+.preview-list li.muted,
+.muted {
+  color: var(--ol-text-faint);
+}
+
+.confirm-box {
+  border: 1px solid var(--ol-warn-border);
+  background: var(--ol-warn-weak);
+  border-radius: var(--ol-radius);
+  padding: var(--ol-space-2) var(--ol-space-3);
+  margin: var(--ol-space-2) 0;
+  font-size: var(--ol-font-size-small);
+}
+
+.confirm-box p {
+  margin: 0 0 var(--ol-space-1);
+}
+
+.confirm-box ul {
+  margin: var(--ol-space-1) 0 var(--ol-space-2);
+  padding-left: 18px;
+}
+
+.calendar-picker {
+  list-style: none;
+  margin: var(--ol-space-2) 0;
+  padding: 0;
+  max-height: 168px;
+  overflow-y: auto;
+}
+
+.calendar-picker li {
+  padding: 2px 0;
+}
+
+.detail-list {
+  display: grid;
+  grid-template-columns: 56px 1fr;
+  gap: var(--ol-space-1) var(--ol-space-3);
+  margin: 0;
+  padding: var(--ol-space-3) var(--ol-space-3) 0;
+  font-size: var(--ol-font-size-small);
+}
+
+.detail-list dt {
+  color: var(--ol-text-muted);
+}
+
+.detail-list dd {
+  margin: 0;
+}
+
+/* --- buttons --- */
+
+.btn {
+  border: 1px solid var(--ol-accent);
+  background: var(--ol-accent);
+  color: var(--ol-accent-text);
+  border-radius: var(--ol-radius-sm);
+  padding: 3px 10px;
+  font-size: var(--ol-font-size-small);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.btn:hover {
+  filter: brightness(1.06);
+}
+
+.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  filter: none;
+}
+
+.btn-ghost {
+  background: var(--ol-surface);
+  color: var(--ol-text);
+  border-color: var(--ol-border);
+}
+
+.btn-ghost:hover {
+  border-color: var(--ol-accent);
+  color: var(--ol-accent);
+  filter: none;
+}
+
+.btn-danger {
+  background: var(--ol-danger);
+  border-color: var(--ol-danger);
+  color: #fff;
+}
+
+.btn-danger-outline {
+  margin-left: auto;
+  background: var(--ol-surface);
+  color: var(--ol-danger);
+  border-color: var(--ol-danger);
+}
+
+/* Toolbar buttons: one notch smaller than a dialog button. */
+.btn-compact {
+  padding: 2px 7px;
+  font-size: var(--ol-font-size-tiny);
+  border-radius: var(--ol-radius-sm);
+}
+
+/* --- projects (方案 A: sidebar grouping + management dialog) ---
+ *
+ * A project is a local grouping of series. The sidebar shows one row per
+ * visible project (colour dot + name + series count) and always a 未分组 row;
+ * with the sidebar folded only the dots remain clickable. No UI framework.
+ */
+
+.project-section {
+  margin-top: var(--ol-space-2);
+  border-top: 1px solid var(--ol-border-soft);
+  padding-top: var(--ol-space-2);
+}
+
+.project-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ol-space-1);
+  min-height: 20px;
+}
+
+.project-head h3 {
+  margin: 0;
+  font-size: var(--ol-font-size-tiny);
+  font-weight: 600;
+  color: var(--ol-text-muted);
+}
+
+.project-head .btn {
+  margin-left: auto;
+}
+
+.project-list {
+  list-style: none;
+  margin: var(--ol-space-1) 0 0;
+  padding: 0;
+}
+
+.project-item {
+  display: flex;
+  align-items: center;
+  gap: var(--ol-space-1);
+  padding: 3px var(--ol-space-1);
+  border: 1px solid transparent;
+  border-radius: var(--ol-radius-sm);
+  font-size: var(--ol-font-size-small);
+  min-width: 0;
+  cursor: pointer;
+}
+
+.project-item:hover {
+  background: var(--ol-surface-2);
+}
+
+.project-item.is-selected {
+  background: var(--ol-accent-weak);
+  border-color: var(--ol-accent);
+  color: var(--ol-accent);
+}
+
+.project-item.is-archived .project-name {
+  color: var(--ol-text-faint);
+}
+
+.project-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.app-sidebar.is-collapsed .project-item {
+  justify-content: center;
+  padding: 3px 0;
+}
+
+.project-clear {
+  margin-top: var(--ol-space-1);
+  width: 100%;
+  text-align: left;
+}
+
+/* Management dialog: one compact row per project, actions never hidden. */
+.dialog-projects {
+  width: min(600px, 100%);
+}
+
+.dialog-count {
+  font-size: var(--ol-font-size-tiny);
+  color: var(--ol-text-muted);
+}
+
+.project-create {
+  display: flex;
+  align-items: center;
+  gap: var(--ol-space-1);
+  flex-wrap: wrap;
+  padding-bottom: var(--ol-space-2);
+  border-bottom: 1px solid var(--ol-border-soft);
+}
+
+.project-create input[type='text'] {
+  flex: 1 1 140px;
+  min-width: 0;
+}
+
+.project-create input[type='color'],
+.project-manage-item input[type='color'],
+.project-quick input[type='color'] {
+  width: 28px;
+  height: 22px;
+  padding: 0;
+  flex: none;
+  border: 1px solid var(--ol-border);
+  border-radius: var(--ol-radius-sm);
+  background: transparent;
+  cursor: pointer;
+}
+
+.project-order {
+  width: 56px;
+  flex: none;
+}
+
+.project-manage-list {
+  list-style: none;
+  margin: var(--ol-space-2) 0 0;
+  padding: 0;
+}
+
+.project-manage-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--ol-space-2) 0;
+  border-bottom: 1px solid var(--ol-border-soft);
+}
+
+.project-manage-item:last-child {
+  border-bottom: 0;
+}
+
+.project-manage-main {
+  display: flex;
+  align-items: center;
+  gap: var(--ol-space-1);
+}
+
+.project-manage-main input[type='text'],
+.project-quick input[type='text'] {
+  flex: 1 1 auto;
+  min-width: 0;
+  font: inherit;
+  font-size: var(--ol-font-size-small);
+  padding: 3px 6px;
+  border: 1px solid var(--ol-border);
+  border-radius: var(--ol-radius-sm);
+  background: var(--ol-surface);
+  color: var(--ol-text);
+}
+
+.project-manage-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--ol-space-1);
+  flex-wrap: wrap;
+}
+
+.project-series {
+  margin-right: auto;
+  font-size: var(--ol-font-size-tiny);
+  color: var(--ol-text-faint);
+}
+
+/* Series dialog: 新建项目 quick form, one compact dashed row. */
+.project-quick {
+  display: flex;
+  align-items: center;
+  gap: var(--ol-space-1);
+  flex-wrap: wrap;
+  margin: 0 0 var(--ol-space-2);
+  padding: var(--ol-space-1) var(--ol-space-2);
+  border: 1px dashed var(--ol-border);
+  border-radius: var(--ol-radius);
+}
+
+.project-quick input[type='text'] {
+  flex: 1 1 120px;
+}
+
+/* "已跳过" rows carry the project name of their series. */
+.skipped-project {
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--ol-font-size-tiny);
+  color: var(--ol-accent);
+}

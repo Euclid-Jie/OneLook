@@ -1,0 +1,23 @@
+{
+  "$schema": "https://wails.io/schemas/config.v2.json",
+  "name": "OneLook",
+  "outputfilename": "OneLook",
+  "assetdir": "frontend/dist",
+  "frontend:dir": "frontend",
+  "frontend:install": "npm install",
+  "frontend:build": "npm run build",
+  "frontend:dev": "npm run dev",
+  "frontend:dev:watcher": "npm run dev",
+  "frontend:dev:serverUrl": "auto",
+  "author": {
+    "name": "OneLook",
+    "email": ""
+  },
+  "info": {
+    "companyName": "OneLook",
+    "productName": "OneLook",
+    "productVersion": "0.1.0",
+    "copyright": "",
+    "comments": "本地周视图计划 + 只读 CalDAV 日历"
+  }
+}
