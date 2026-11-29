@@ -1,7 +1,7 @@
 package main
 
 import (
-	"github.com/getlantern/systray"
+	"fyne.io/systray"
 
 	"onelook/internal/lifecycle"
 	"onelook/internal/trayicon"
@@ -13,7 +13,16 @@ type trayController struct {
 	app *App
 }
 
-func newTray(app *App) *trayController { return &trayController{app: app} }
+func newTray(app *App) *trayController {
+	// Left click raises the window instead of opening the menu; right click keeps
+	// the default (SetOnSecondaryTapped stays unset, so systray shows the menu).
+	//
+	// Set here rather than in onReady: onReady runs on a separate goroutine while
+	// the tray message loop reads this handler, and only the goroutine start in
+	// main.go (after newTray returns) gives the write a happens-before edge.
+	systray.SetOnTapped(app.ShowWindow)
+	return &trayController{app: app}
+}
 
 // onReady builds the menu. It is called on the locked systray thread.
 func (t *trayController) onReady() {

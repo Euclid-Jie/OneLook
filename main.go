@@ -14,7 +14,7 @@ import (
 	// fall back to the (historian-incomplete) embedded VTIMEZONE.
 	_ "time/tzdata"
 
-	"github.com/getlantern/systray"
+	"fyne.io/systray"
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"

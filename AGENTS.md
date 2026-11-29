@@ -18,6 +18,7 @@ Windows 托盘日程软件：Go + Wails v2 + Vue 3 + FullCalendar。当前能力
 - 日历颜色：服务器颜色 + `calendars.color_override`（手动优先）；缺色时前端按 id 取稳定回退色。
 - 腾讯会议跳转只允许 `wemeet://page/inmeeting` 与 `meeting.tencent.com/dm|j`；Go 侧重建并校验 URL 后再交给 `ShellExecuteW`，不要把原文拼进命令行。
 - 拖拽规则：全天 → 时间格固定 30 分钟；时间格 → 全天占一整天。
+- 托盘点击：左键 = 显示并聚焦主窗口（`systray.SetOnTapped`，在 `newTray` 里注册），右键 = 菜单（不设 `SetOnSecondaryTapped`）。handler 只能在 `newTray` 设，不能挪进 `onReady`：消息线程读它，需要 goroutine 启动建立的 happens-before。库固定用 `fyne.io/systray`；getlantern v1.2.2 把左右键都喂给 `showMenu` 且没有点击回调。
 - 时间重叠：`slotEventOverlap: false`，日程并排分栏不叠压；窄栏由 `.ol-chip` 的 container query 降级显示。
 - 时区：`DTSTART;TZID=` 先按 IANA 名解析（exe 内嵌 `time/tzdata`），VTIMEZONE 只对非 IANA 名（企微 `TZ08`）兜底。Apple 的 Asia/Shanghai VTIMEZONE 带 1986–1991 夏令时，按「最近 DTSTART 就取 TZOFFSETTO」会把 09:00 读成 +0900（少 1 小时）。
 - 同步性能：日历读取/回读/企业微信 GET 并行；`external_events.href + etag` 用于增量复用，不要退回“每轮全量 GET”。
