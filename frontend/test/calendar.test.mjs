@@ -11,6 +11,7 @@ import { buildCalendarOptions, CALENDAR_PLUGINS, CALENDAR_VIEW } from '../src/li
 import {
   DRAG_BINDINGS,
   MENU_ITEMS,
+  chipLineCount,
   createDraftFromClick,
   dropIntent,
   eventChipHTML,
@@ -406,23 +407,71 @@ test('the day header is rendered with the load strip of that day', () => {
   assert.doesNotMatch(bare, /is-today/)
 })
 
-test('the event slip is one line: time, escaped title, 只读 stamp', () => {
-  const html = eventChipHTML({ timeText: '09:00' }, { title: '更新净值' }, { external: false })
-  assert.match(html, /class="ol-chip-time">09:00</)
-  assert.match(html, /class="ol-chip-title">更新净值</)
-  assert.doesNotMatch(html, /ol-chip-read/)
+test('the event slip carries time, escaped title, line budget and the meeting camera', () => {
+  const short = eventChipHTML(
+    { timeText: '09:00' },
+    { title: '更新净值', startMs: T0, endMs: T0 + HALF_HOUR },
+    { external: false },
+  )
+  assert.match(short, /class="ol-chip-time">09:00</)
+  assert.match(short, /class="ol-chip-title">更新净值</)
+  assert.match(short, /data-lines="1"/)
+  // No 只读 stamp any more: the colour rail and the dialog carry that.
+  assert.doesNotMatch(short, /ol-chip-read/)
 
   const external = eventChipHTML({ timeText: '08:30' }, { title: '晨会' }, { external: true })
-  assert.match(external, /class="ol-chip-read">只读</)
+  assert.doesNotMatch(external, /ol-chip-read/)
+  assert.match(external, /只读/, 'the tooltip still says the event is read-only')
 
   // A title can never inject markup.
   const evil = eventChipHTML({ timeText: '' }, { title: '<img src=x onerror=alert(1)>' })
   assert.equal(evil.includes('<img'), false)
   assert.match(evil, /&lt;img/)
 
+  // A Tencent Meeting gets the 9px camera, pinned by CSS to the top-right corner,
+  // and the slip reserves that corner so the title never runs under it.
+  const meeting = eventChipHTML(
+    { timeText: '10:00' },
+    {
+      title: '周会',
+      notes: '#腾讯会议：299-294-644',
+      source: 'icloud',
+      startMs: T0,
+      endMs: T0 + 2 * HALF_HOUR,
+    },
+    { external: true },
+  )
+  assert.match(meeting, /class="ol-chip ol-chip-has-meeting"/)
+  assert.match(meeting, /class="ol-chip-meeting" title="腾讯会议"><svg/)
+  assert.match(meeting, /data-lines="2"/)
+  assert.match(meeting, /腾讯会议/, 'the tooltip names the product')
+  // A plain title is not a meeting, and neither is a phone number.
+  assert.doesNotMatch(
+    eventChipHTML({ timeText: '11:00' }, { title: '更新净值', notes: '电话 13800138000' }),
+    /ol-chip-meeting/,
+  )
+
   // All-day events carry no clock text, and a missing occurrence is empty.
   assert.doesNotMatch(eventChipHTML({}, { title: '季度总结' }), /ol-chip-time/)
   assert.match(eventChipHTML({}, null), /class="ol-chip"/)
+})
+
+// A long title only gets more room when the plan is longer than half an hour.
+test('the line budget follows the plan length', () => {
+  const half = 30 * 60 * 1000
+  const at = (minutes, extra = {}) => ({ startMs: T0, endMs: T0 + minutes * 60000, ...extra })
+  assert.equal(chipLineCount(at(30)), 1)
+  assert.equal(chipLineCount(at(45)), 2, 'a 45-minute plan already fits two lines')
+  assert.equal(chipLineCount(at(60)), 2)
+  assert.equal(chipLineCount(at(90)), 3)
+  assert.equal(chipLineCount(at(120)), 4)
+  assert.equal(chipLineCount(at(300)), 4, 'the budget is capped at four lines')
+  // All-day slips are one 22px row whatever the duration, and a draft with no
+  // end cannot claim a second line.
+  assert.equal(chipLineCount({ startMs: T0, endMs: T0 + 24 * 60 * 60 * 1000, allDay: true }), 1)
+  assert.equal(chipLineCount({ startMs: T0, endMs: T0 }), 1)
+  assert.equal(chipLineCount(null), 1)
+  assert.equal(chipLineCount({ startMs: T0, endMs: T0 + half / 2 }), 1)
 })
 
 test('an all-day plan dropped into the grid becomes a 30-minute block', () => {

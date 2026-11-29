@@ -195,15 +195,26 @@ test('external events stay read-only under the new options', () => {
   assert.equal(event.startEditable, false)
   assert.equal(options.eventAllow({}, { extendedProps: { occurrence: external } }), false)
 
-  // ...and the read-only styling survives: a 3px colour rail, no italic, and
-  // the 「只读」 stamp inside the slip markup.
+  // ...and the read-only styling survives: a 3px colour rail, no italic, and no
+  // extra stamp eating the 27px slip (only the meeting camera may sit there).
   const css = src('src', 'styles.css')
   const readonly = cssRule(css, '.week-calendar .ol-event-external')
   assert.equal(decl(readonly, 'cursor'), 'default')
   assert.equal(decl(readonly, 'border-width'), '0 0 0 3px')
   assert.equal(css.includes('font-style: italic'), false)
-  assert.ok(css.includes('.ol-chip-read'), 'the 只读 stamp needs a rule')
-  assert.match(src('src', 'lib', 'calendarModel.js'), /ol-chip-read">只读/)
+  assert.equal(css.includes('.ol-chip-read'), false, 'the 只读 stamp was dropped')
+  assert.match(src('src', 'lib', 'calendarModel.js'), /ol-chip-meeting"[^>]*>\$\{MEETING_ICON\}/)
+
+  // The meeting camera is pinned to the slip's top-right corner, and the slip
+  // reserves that corner so a wrapped title never runs under it.
+  assert.equal(decl(cssRule(css, '.week-calendar .ol-chip-meeting'), 'position'), 'absolute')
+  assert.equal(decl(cssRule(css, '.week-calendar .ol-chip-meeting'), 'right'), '3px')
+  assert.match(css, /\.week-calendar \.ol-chip-has-meeting \{\s*padding-right: 15px;/)
+
+  // A plan longer than half an hour may wrap its title, clamped per line budget.
+  assert.match(css, /\.ol-chip\[data-lines='2'\] \.ol-chip-title \{\s*-webkit-line-clamp: 2;/)
+  assert.match(css, /\.ol-chip\[data-lines='4'\] \.ol-chip-title \{\s*-webkit-line-clamp: 4;/)
+  assert.equal(css.includes('-webkit-box-orient: vertical'), true)
 })
 
 test('a local drag still goes to OverrideOccurrence / ResetOccurrence', () => {

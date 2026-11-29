@@ -58,6 +58,8 @@
   --ol-event-local-bg: #141a18;
   --ol-event-local-text: #f7faf6;
   --ol-load-fill: #4c5a53;
+  /* Tencent Meeting blue: the one product mark in the grid. */
+  --ol-meeting: #2e7cf6;
 
   /* ---- shape ---- */
   --ol-radius-sm: 1px;
@@ -99,6 +101,7 @@
   --ol-event-local-bg: #e9eee9;
   --ol-event-local-text: #101413;
   --ol-load-fill: #a8b4ad;
+  --ol-meeting: #5b93ff;
   --ol-shadow-1: 0 1px 0 rgba(0, 0, 0, 0.35);
   --ol-shadow-2: 0 10px 26px rgba(0, 0, 0, 0.5);
   --ol-shadow-3: 0 22px 60px rgba(0, 0, 0, 0.62);
@@ -129,6 +132,7 @@
     --ol-event-local-bg: #e9eee9;
     --ol-event-local-text: #101413;
     --ol-load-fill: #a8b4ad;
+    --ol-meeting: #5b93ff;
     --ol-shadow-1: 0 1px 0 rgba(0, 0, 0, 0.35);
     --ol-shadow-2: 0 10px 26px rgba(0, 0, 0, 0.5);
     --ol-shadow-3: 0 22px 60px rgba(0, 0, 0, 0.62);
@@ -1018,8 +1022,12 @@ ul.notice {
   padding: 0;
 }
 
-/* One slip: [time] title ........ 只读. Single line, always ellipsised. */
+/* One slip: a 9px clock, the title, and — for a Tencent Meeting — a 9px camera
+ * pinned to the top-right corner. A 30-minute slot is one line; a longer plan
+ * buys one more line per half hour of height (see chipLineCount), so a long
+ * title is read instead of being cut after the first word. */
 .week-calendar .ol-chip {
+  position: relative;
   display: flex;
   align-items: baseline;
   gap: 5px;
@@ -1048,26 +1056,62 @@ ul.notice {
   letter-spacing: 0.01em;
 }
 
-.week-calendar .ol-chip-read {
-  flex: none;
-  margin-left: auto;
-  padding-left: 3px;
-  font-size: 8.5px;
-  letter-spacing: 0.08em;
-  color: var(--ol-ink-3);
-  white-space: nowrap;
+/* data-lines carries the height of the slip: 2..4 means the title may wrap, and
+ * the clamp ends the last visible line with an ellipsis instead of a cut glyph. */
+.week-calendar .ol-chip[data-lines='2'] .ol-chip-title,
+.week-calendar .ol-chip[data-lines='3'] .ol-chip-title,
+.week-calendar .ol-chip[data-lines='4'] .ol-chip-title {
+  flex: 1 1 auto;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.18;
 }
 
-/* A narrow lane (overlapping events) drops the clock time and the stamp before
- * it lets the title lose its first characters. */
-@container (max-width: 78px) {
-  .week-calendar .ol-chip-read {
-    display: none;
-  }
+.week-calendar .ol-chip[data-lines='2'] .ol-chip-title {
+  -webkit-line-clamp: 2;
 }
 
+.week-calendar .ol-chip[data-lines='3'] .ol-chip-title {
+  -webkit-line-clamp: 3;
+}
+
+.week-calendar .ol-chip[data-lines='4'] .ol-chip-title {
+  -webkit-line-clamp: 4;
+}
+
+/* The Tencent Meeting camera: 9px, inline SVG, in the product blue. It sits in
+ * the top-right corner of the slip — out of the title's way, so a two-line title
+ * still starts on the left. The slip no longer carries a 只读 stamp: the 3px
+ * colour rail already says "external", and the dialog repeats it. */
+.week-calendar .ol-chip-meeting {
+  position: absolute;
+  top: 2px;
+  right: 3px;
+  display: inline-flex;
+  align-items: center;
+  color: var(--ol-meeting);
+  line-height: 0;
+  pointer-events: none;
+}
+
+/* Reserve the corner for the camera so the first line never runs under it. */
+.week-calendar .ol-chip-has-meeting {
+  padding-right: 15px;
+}
+
+.week-calendar .ol-chip-meeting svg {
+  display: block;
+  width: 9px;
+  height: 9px;
+}
+
+/* A narrow lane (overlapping events) drops the icon and the clock before it lets
+ * the title lose its first characters. */
 @container (max-width: 58px) {
-  .week-calendar .ol-chip-time {
+  .week-calendar .ol-chip-time,
+  .week-calendar .ol-chip-meeting {
     display: none;
   }
 }

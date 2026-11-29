@@ -9,6 +9,7 @@
 
 import { formatTime, escapeHTML, toDateKey } from './weekView.js'
 import { hexToRgba, normalizeHex } from './calendarColors.js'
+import { isTencentMeeting } from './meetingModel.js'
 
 // Binding names, so the components and the tests agree on the contract.
 export const DRAG_BINDINGS = {
@@ -62,24 +63,62 @@ export function menuItemsFor(occurrence) {
   })
 }
 
-// eventChipHTML is the inside of one event slip: time, title, and the 只读
-// stamp of an external calendar. One line, always ellipsised — a 30-minute slot
-// is 27px tall, so a second line would be clipped mid-glyph.
+// The Tencent Meeting glyph: a 9px camera, drawn inline so the chip never needs
+// a second line or an extra network asset.
+const MEETING_ICON =
+  '<svg viewBox="0 0 12 12" aria-hidden="true" focusable="false">' +
+  '<rect x="0.5" y="2.6" width="7.2" height="6.8" rx="1.7" fill="currentColor"/>' +
+  '<path d="M9 5.4 11.5 3.8v4.4L9 6.6z" fill="currentColor"/>' +
+  '</svg>'
+
+// CHIP_LINE_MAX caps how many lines a title may use: the slip is a 30-minute
+// grid, so every extra line costs half an hour of height.
+const CHIP_LINE_MAX = 4
+
+// chipLineCount returns the number of title lines a slip can hold.
+//
+// A 30-minute slot (~27px) fits exactly one line of 11px type; every extra half
+// hour of height buys one more. All-day slips stay on one line: their row is a
+// single 22px chip whatever the duration.
+export function chipLineCount(occurrence) {
+  if (!occurrence || occurrence.allDay) return 1
+  const startMs = Number(occurrence.startMs)
+  const endMs = Number(occurrence.endMs)
+  if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) return 1
+  const slots = Math.ceil((endMs - startMs) / (30 * 60 * 1000))
+  return Math.min(CHIP_LINE_MAX, Math.max(1, slots))
+}
+
+// eventChipHTML is the inside of one event slip: time, title, and — for a
+// Tencent Meeting — a 9px camera pinned to the top-right corner. The slip is
+// always a single grid cell, so a long title wraps only when the plan is longer
+// than half an hour (data-lines), and the last visible line ends with an
+// ellipsis instead of a cut glyph.
+//
+// The slip carries no 只读 stamp: the colour rail says "external" and the detail
+// dialog states it again, so the only mark worth the pixels is the meeting.
+// The mark uses the same parse as the dialog, so a slip never promises a meeting
+// block the dialog cannot show.
 export function eventChipHTML({ timeText = '' } = {}, occurrence, { external = false } = {}) {
+  const meeting = isTencentMeeting(occurrence)
+  const lines = chipLineCount(occurrence)
+  const chipClass = meeting ? 'ol-chip ol-chip-has-meeting' : 'ol-chip'
   const title = escapeHTML(occurrence && occurrence.title ? occurrence.title : '')
   const time = escapeHTML(timeText || '')
   const timePart = time ? `<span class="ol-chip-time">${time}</span>` : ''
-  const readPart = external ? '<span class="ol-chip-read">只读</span>' : ''
-  // The native tooltip always carries the full text, so a narrow lane can
-  // ellipsise the slip without hiding what the event is.
-  const tooltip = [timeText, occurrence && occurrence.title, external ? '只读' : '']
+  const meetingPart = meeting
+    ? `<span class="ol-chip-meeting" title="腾讯会议">${MEETING_ICON}</span>`
+    : ''
+  // The native tooltip always carries the full text, so a clamped or narrow slip
+  // never hides what the event is.
+  const tooltip = [timeText, occurrence && occurrence.title, meeting ? '腾讯会议' : '', external ? '只读' : '']
     .filter(Boolean)
     .join(' · ')
   return (
-    `<div class="ol-chip" title="${escapeHTML(tooltip)}">` +
+    `<div class="${chipClass}" data-lines="${lines}" title="${escapeHTML(tooltip)}">` +
     timePart +
     `<span class="ol-chip-title">${title}</span>` +
-    readPart +
+    meetingPart +
     '</div>'
   )
 }

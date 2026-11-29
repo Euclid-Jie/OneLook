@@ -76,6 +76,14 @@ export function stripMeetingDetails(text) {
   return kept.join('\n').trim()
 }
 
+// isTencentMeeting is the week-view question: does this occurrence come with a
+// meeting number or invite link? The chip icon and the detail dialog must agree,
+// so both go through parseTencentMeeting.
+export function isTencentMeeting(occurrence) {
+  if (!occurrence) return false
+  return parseTencentMeeting(occurrence.notes, occurrence.location, occurrence.title).found
+}
+
 // parseTencentMeeting reads description / location / title text. Anything that
 // is not clearly a Tencent Meeting (no marker, or no number/link) stays empty,
 // so a Zoom or Feishu invite is never dressed up as a Tencent one.

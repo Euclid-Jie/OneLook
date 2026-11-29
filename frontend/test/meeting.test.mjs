@@ -15,6 +15,7 @@ import {
   WEMEET_PREFIX,
   digitsOnly,
   formatMeetingCode,
+  isTencentMeeting,
   parseTencentMeeting,
   stripMeetingDetails,
 } from '../src/lib/meetingModel.js'
@@ -98,6 +99,29 @@ test('the raw description loses the meeting lines but keeps the agenda', () => {
   assert.equal(stripMeetingDetails('#腾讯会议：299-294-644\n密码：1234'), '')
   assert.equal(stripMeetingDetails(null), '')
   assert.equal(stripMeetingDetails('普通备注保留'), '普通备注保留')
+})
+
+test('isTencentMeeting answers for a whole occurrence, not just a string', () => {
+  assert.equal(isTencentMeeting({ title: '周会', notes: '#腾讯会议：299-294-644' }), true)
+  // The location can carry the invite on iCloud exports.
+  assert.equal(
+    isTencentMeeting({ title: '周会', location: 'https://meeting.tencent.com/dm/AbC123' }),
+    true,
+  )
+  assert.equal(isTencentMeeting({ title: '更新净值', notes: '无' }), false)
+  assert.equal(isTencentMeeting(null), false)
+  assert.equal(isTencentMeeting(undefined, 42), false)
+
+  // The week-view icon and the dialog read the same parse: a slip never shows
+  // the camera for an event whose dialog would have no meeting block.
+  const calendar = src('src', 'lib', 'calendarModel.js')
+  assert.match(calendar, /isTencentMeeting\(occurrence\)/)
+  assert.match(calendar, /class="ol-chip-meeting"/)
+  const css = src('src', 'styles.css')
+  assert.match(css, /\.ol-chip-meeting svg \{[^}]*width: 9px/)
+  // The camera wears Tencent blue (lighter in the dark theme), not the ink grey.
+  assert.match(css, /--ol-meeting: #2e7cf6/)
+  assert.match(css, /\.ol-chip-meeting \{[^}]*color: var\(--ol-meeting\)/)
 })
 
 test('the detail dialog wires the parse, the copy and the join binding', () => {

@@ -87,14 +87,15 @@ export function buildCalendarOptions({
     // longer event: FullCalendar's timeGrid default (true) doubles the width of a
     // nested event and lays it over its container, which reads as "叠在一起".
     // false keeps every event readable side by side; the .ol-chip container
-    // queries already drop the clock and the 只读 stamp in a narrow lane.
+    // queries already drop the clock and the meeting icon in a narrow lane.
     slotEventOverlap: false,
     scrollTime: scrollTime || scrollTimeFor(occurrences),
     slotLabelFormat: { hour: '2-digit', minute: '2-digit', hour12: false },
     eventTimeFormat: { hour: '2-digit', minute: '2-digit', hour12: false },
     // The end time never fits in a 27px slip: show the start only.
     displayEventEnd: false,
-    // One custom slip: time · title · 只读, drawn as a single ellipsised line.
+    // One custom slip: time · title · 腾讯会议 icon, drawn as a single
+    // ellipsised line.
     eventContent: (arg) => {
       const occurrence = arg?.event?.extendedProps?.occurrence
       return {
