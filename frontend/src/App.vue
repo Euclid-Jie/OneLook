@@ -156,7 +156,15 @@ function onReset({ id }) {
 }
 
 function onOpenMenu({ occurrence, x, y }) {
-  menu.value = { occurrence, x, y }
+  // The payload was captured when the slip was rendered: prefer the live row so
+  // a skip or a drag since then shows up in the menu state.
+  const fresh = (store.occurrences || []).find((row) => row && row.id === occurrence?.id)
+  menu.value = { occurrence: fresh || occurrence, x, y }
+}
+
+// Left click on a local plan opens the series editor directly (no menu).
+function onOpenSeries(occurrence) {
+  editSeries(occurrence?.seriesId)
 }
 
 function onCreateAt(draft) {
@@ -560,6 +568,7 @@ onBeforeUnmount(() => {
           :initial-date="store.weekAnchor"
           @range-change="onRangeChange"
           @open-menu="onOpenMenu"
+          @open-series="onOpenSeries"
           @open-detail="detail = $event"
           @create-at="onCreateAt"
           @override="onDrop"

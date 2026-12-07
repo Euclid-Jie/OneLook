@@ -15,7 +15,15 @@ const props = defineProps({
   initialDate: { type: [String, Number, Date], default: undefined },
 })
 
-const emit = defineEmits(['open-menu', 'open-detail', 'create-at', 'override', 'reset', 'range-change'])
+const emit = defineEmits([
+  'open-menu',
+  'open-series',
+  'open-detail',
+  'create-at',
+  'override',
+  'reset',
+  'range-change',
+])
 
 const calendarRef = ref(null)
 
@@ -38,6 +46,7 @@ const options = computed(() =>
       overrideOccurrence: (id, payload) => emit('override', { id, payload }),
       resetOccurrence: (id) => emit('reset', { id }),
       openMenu: (payload) => emit('open-menu', payload),
+      openSeries: (occurrence) => emit('open-series', occurrence),
       openDetail: (occurrence) => emit('open-detail', occurrence),
       createAt: (draft) => emit('create-at', draft),
       rangeChange: (range) => emit('range-change', range),

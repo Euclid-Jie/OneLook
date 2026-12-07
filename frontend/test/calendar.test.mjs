@@ -62,10 +62,24 @@ function stubHandlers() {
       overrideOccurrence: (id, payload) => calls.push({ name: 'override', id, payload }),
       resetOccurrence: (id) => calls.push({ name: 'reset', id }),
       openMenu: (payload) => calls.push({ name: 'menu', payload }),
+      openSeries: (occurrence) => calls.push({ name: 'series', occurrence }),
       openDetail: (occurrence) => calls.push({ name: 'detail', occurrence }),
       createAt: (draft) => calls.push({ name: 'create', draft }),
       rangeChange: (range) => calls.push({ name: 'range', range }),
     },
+  }
+}
+
+// stubElement is the DOM slip FullCalendar hands to eventDidMount.
+function stubElement() {
+  const listeners = new Map()
+  return {
+    listeners,
+    addEventListener: (type, fn) => listeners.set(type, fn),
+    removeEventListener: (type, fn) => {
+      if (listeners.get(type) === fn) listeners.delete(type)
+    },
+    fire: (type, ev) => listeners.get(type)?.(ev),
   }
 }
 
@@ -262,22 +276,50 @@ test('dropIntent picks the binding and payload', () => {
   assert.deepEqual(away.args[1], { startMs: T0 + 3600 * 1000, endMs: T0 + 7200 * 1000, allDay: false })
 })
 
-test('clicking a local occurrence opens the five-item menu', () => {
+test('left click on a local occurrence opens the whole series', () => {
+  const { calls, handlers } = stubHandlers()
+  const options = buildCalendarOptions({ occurrences: [localOccurrence], handlers })
+  options.eventClick({
+    event: { extendedProps: { occurrence: localOccurrence } },
+    jsEvent: { button: 0, clientX: 120, clientY: 240 },
+  })
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0].name, 'series')
+  assert.equal(calls[0].occurrence.id, localOccurrence.id)
+  assert.equal(calls[0].occurrence.seriesId, 'series-1')
+})
+
+test('right click on a local occurrence opens the five-item menu', () => {
   assert.equal(MENU_ITEMS.length, 5)
   const labels = MENU_ITEMS.map((item) => item.label)
   assert.deepEqual(labels, ['编辑本次', '编辑整个系列', '跳过本次', '恢复本次', '删除整个系列'])
 
   const { calls, handlers } = stubHandlers()
   const options = buildCalendarOptions({ occurrences: [localOccurrence], handlers })
-  options.eventClick({
-    event: { extendedProps: { occurrence: localOccurrence } },
-    jsEvent: { clientX: 120, clientY: 240 },
+  const el = stubElement()
+  options.eventDidMount({ el, event: { extendedProps: { occurrence: localOccurrence } } })
+  assert.equal(calls.length, 0) // mounting a slip must not open anything
+
+  let prevented = false
+  el.fire('contextmenu', {
+    clientX: 120,
+    clientY: 240,
+    preventDefault: () => {
+      prevented = true
+    },
   })
+  assert.equal(prevented, true) // the WebView's own context menu stays away
   assert.equal(calls.length, 1)
   assert.equal(calls[0].name, 'menu')
   assert.equal(calls[0].payload.occurrence.id, localOccurrence.id)
   assert.equal(calls[0].payload.x, 120)
   assert.equal(calls[0].payload.y, 240)
+
+  // Unmount detaches it again: FullCalendar reuses elements between renders.
+  options.eventWillUnmount({ el })
+  assert.equal(el.listeners.size, 0)
+  el.fire('contextmenu', { clientX: 1, clientY: 1, preventDefault() {} })
+  assert.equal(calls.length, 1)
 
   // The menu always offers five items; skip/restore mirror the status.
   assert.equal(menuItemsFor(localOccurrence).length, 5)
@@ -288,6 +330,37 @@ test('clicking a local occurrence opens the five-item menu', () => {
   assert.equal(skippedItems.find((i) => i.id === 'skip').disabled, true)
   assert.equal(skippedItems.find((i) => i.id === 'restore').disabled, false)
 })
+
+test('an external event gets no menu at all', () => {
+  const { calls, handlers } = stubHandlers()
+  const options = buildCalendarOptions({ occurrences: [externalOccurrence], handlers })
+  const el = stubElement()
+  options.eventDidMount({ el, event: { extendedProps: { occurrence: externalOccurrence } } })
+  assert.equal(el.listeners.size, 0) // read-only: not even a contextmenu listener
+  assert.equal(calls.length, 0)
+})
+
+test('the click that trails a drop or a resize opens nothing', async () => {
+  const { calls, handlers } = stubHandlers()
+  const options = buildCalendarOptions({ occurrences: [localOccurrence], handlers })
+  const click = () =>
+    options.eventClick({
+      event: { extendedProps: { occurrence: localOccurrence } },
+      jsEvent: { button: 0 },
+    })
+
+  for (const start of ['eventDragStart', 'eventResizeStart']) {
+    options[start]()
+    options[start.replace('Start', 'Stop')]()
+    const before = calls.length
+    click()
+    assert.equal(calls.length, before, `${start} must swallow the trailing click`)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    click()
+    assert.equal(calls[calls.length - 1].name, 'series') // and only that click
+  }
+})
+
 
 test('clicking an external event opens the read-only detail', () => {
   const { calls, handlers } = stubHandlers()

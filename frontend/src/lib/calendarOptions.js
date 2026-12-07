@@ -27,6 +27,41 @@ export const CALENDAR_VIEW = 'timeGridWeek'
 
 function noop() {}
 
+// A drag or a resize ends with a stray `click` on the same slip: the browser
+// dispatches one whenever mousedown and mouseup share an element, and
+// FullCalendar does not cancel it. Left click opens the series editor, so
+// without this flag every drop would pop a dialog. The flag lives at module
+// scope because the drop re-renders the grid and rebuilds this options object.
+// eventDragStop runs inside mouseup, before the click, so a 0ms timer is late
+// enough to clear it.
+let movedJustNow = false
+
+function markMoved() {
+  movedJustNow = true
+  setTimeout(() => {
+    movedJustNow = false
+  }, 0)
+}
+
+// contextMenuHandlers is the per-slip contextmenu listener. FullCalendar has no
+// contextmenu callback and reuses DOM elements between renders, so the listener
+// is remembered per element to be detached again on unmount.
+const contextMenuHandlers = new WeakMap()
+
+function attachContextMenu(el, handler) {
+  if (!el || typeof el.addEventListener !== 'function') return
+  detachContextMenu(el)
+  contextMenuHandlers.set(el, handler)
+  el.addEventListener('contextmenu', handler)
+}
+
+function detachContextMenu(el) {
+  const handler = el && contextMenuHandlers.get(el)
+  if (!handler) return
+  el.removeEventListener('contextmenu', handler)
+  contextMenuHandlers.delete(el)
+}
+
 // buildCalendarOptions wires one week of occurrences to the callbacks the dialogs
 // provide.
 //
@@ -45,6 +80,7 @@ export function buildCalendarOptions({
     overrideOccurrence: handlers.overrideOccurrence || noop,
     resetOccurrence: handlers.resetOccurrence || noop,
     openMenu: handlers.openMenu || noop,
+    openSeries: handlers.openSeries || noop,
     openDetail: handlers.openDetail || noop,
     createAt: handlers.createAt || noop,
     rangeChange: handlers.rangeChange || noop,
@@ -119,6 +155,8 @@ export function buildCalendarOptions({
     ),
     // External events must never enter a drag interaction.
     eventAllow: (_dropInfo, draggedEvent) => !isExternalOccurrence(draggedEvent?.extendedProps?.occurrence),
+    // Left click on a local plan goes straight to the series editor: no menu
+    // latency, and the five actions stay one right-click away.
     eventClick: (info) => {
       const occurrence = info?.event?.extendedProps?.occurrence
       if (!occurrence) return
@@ -126,13 +164,29 @@ export function buildCalendarOptions({
         on.openDetail(occurrence)
         return
       }
-      const jsEvent = info.jsEvent
-      on.openMenu({
-        occurrence,
-        x: jsEvent ? jsEvent.clientX : 0,
-        y: jsEvent ? jsEvent.clientY : 0,
+      if (movedJustNow) return // the click that trails a drop or a resize
+      on.openSeries(occurrence)
+    },
+    // Right click is the menu. External events stay read-only: no menu, no
+    // listener, nothing to edit.
+    eventDidMount: (info) => {
+      const occurrence = info?.event?.extendedProps?.occurrence
+      if (!occurrence || isExternalOccurrence(occurrence)) return
+      attachContextMenu(info.el, (ev) => {
+        if (typeof ev?.preventDefault === 'function') ev.preventDefault()
+        on.openMenu({
+          occurrence,
+          x: ev ? ev.clientX : 0,
+          y: ev ? ev.clientY : 0,
+        })
       })
     },
+    eventWillUnmount: (info) => detachContextMenu(info?.el),
+    // A drop or a resize must not be read as a click on the slip.
+    eventDragStart: markMoved,
+    eventDragStop: markMoved,
+    eventResizeStart: markMoved,
+    eventResizeStop: markMoved,
     eventDrop: (info) => {
       const occurrence = info?.event?.extendedProps?.occurrence
       if (!occurrence || isExternalOccurrence(occurrence)) {

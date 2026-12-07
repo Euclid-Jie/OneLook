@@ -18,6 +18,7 @@ Windows 托盘日程软件：Go + Wails v2 + Vue 3 + FullCalendar。当前能力
 - 日历颜色：服务器颜色 + `calendars.color_override`（手动优先）；缺色时前端按 id 取稳定回退色。
 - 腾讯会议跳转只允许 `wemeet://page/inmeeting` 与 `meeting.tencent.com/dm|j`；Go 侧重建并校验 URL 后再交给 `ShellExecuteW`，不要把原文拼进命令行。
 - 拖拽规则：全天 → 时间格固定 30 分钟；时间格 → 全天占一整天。
+- 点击语义：本地日程**左键单击 = 编辑整个系列**（不弹菜单、零延迟），**右键 = 五项菜单**（`eventDidMount` 挂 `contextmenu`、`eventWillUnmount` 卸，FC 没有 contextmenu 回调）；外部只读事件左键 `openDetail`，不挂右键。拖拽/缩放收尾时浏览器仍会补一个 `click`（mousedown+mouseup 同一元素），靠 `eventDragStart/Stop`、`eventResizeStart/Stop` 置位抑制，否则每拖一次都蹦弹窗——别改成单击延迟判双击的方案（那会把单击拖进 ~230ms）。
 - 托盘点击：左键 = 显示并聚焦主窗口（`systray.SetOnTapped`，在 `newTray` 里注册），右键 = 菜单（不设 `SetOnSecondaryTapped`）。handler 只能在 `newTray` 设，不能挪进 `onReady`：消息线程读它，需要 goroutine 启动建立的 happens-before。库固定用 `fyne.io/systray`；getlantern v1.2.2 把左右键都喂给 `showMenu` 且没有点击回调。
 - 时间重叠：`slotEventOverlap: false`，日程并排分栏不叠压；窄栏由 `.ol-chip` 的 container query 降级显示。
 - 时区：`DTSTART;TZID=` 先按 IANA 名解析（exe 内嵌 `time/tzdata`），VTIMEZONE 只对非 IANA 名（企微 `TZ08`）兜底。Apple 的 Asia/Shanghai VTIMEZONE 带 1986–1991 夏令时，按「最近 DTSTART 就取 TZOFFSETTO」会把 09:00 读成 +0900（少 1 小时）。
