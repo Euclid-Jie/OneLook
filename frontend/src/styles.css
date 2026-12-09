@@ -1642,6 +1642,23 @@ ul.notice {
   white-space: nowrap;
 }
 
+/* A subscribed feed spans a long URL plus a state badge and three actions, so the
+ * name has to be able to shrink before the buttons do. */
+.calendar-picker li .badge {
+  flex: none;
+  white-space: nowrap;
+}
+
+.badge-error {
+  border-color: var(--ol-danger);
+  color: var(--ol-danger);
+}
+
+/* A URL field earns more room than the name beside it. */
+.field-wide {
+  flex: 2.5;
+}
+
 .calendar-picker input[type='color'] {
   width: 22px;
   height: 18px;

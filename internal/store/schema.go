@@ -6,7 +6,7 @@
 package store
 
 // SchemaVersion is the schema revision this build expects.
-const SchemaVersion = 5
+const SchemaVersion = 6
 
 // schemaVersionKey is the settings row holding the applied schema version.
 const schemaVersionKey = "schema_version"
@@ -209,6 +209,17 @@ var migrations = []migration{
 		stmts: []string{
 			`ALTER TABLE external_events ADD COLUMN href TEXT`,
 			`CREATE INDEX ix_external_events_href ON external_events(calendar_id, href)`,
+		},
+	},
+	{
+		// ICS subscriptions: the validators of the FEED itself (per-event ETags live
+		// in external_events.etag). Storing them lets the next round send
+		// If-None-Match / If-Modified-Since and pay one 304 instead of downloading,
+		// parsing and re-writing a whole holiday calendar.
+		version: 6,
+		stmts: []string{
+			`ALTER TABLE calendars ADD COLUMN feed_etag TEXT`,
+			`ALTER TABLE calendars ADD COLUMN feed_last_modified TEXT`,
 		},
 	},
 }

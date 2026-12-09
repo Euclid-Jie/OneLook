@@ -10,6 +10,8 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"onelook/internal/netguard"
 )
 
 // Credentials are CalDAV basic-auth credentials. They are held in memory only
@@ -290,25 +292,11 @@ func normalizeCollectionURL(raw string) (string, error) {
 }
 
 // validateTransportURL refuses plaintext HTTP to anything but loopback, and
-// requires an absolute URL.
+// requires an absolute URL. The rule itself lives in internal/netguard so the
+// ICS subscription path obeys exactly the same one.
 func validateTransportURL(raw string) error {
-	u, err := url.Parse(raw)
-	if err != nil {
+	if err := netguard.Validate(raw); err != nil {
 		return fmt.Errorf("%w: %v", ErrConfig, err)
 	}
-	if u.Host == "" {
-		return fmt.Errorf("%w: %q has no host", ErrConfig, redactURL(raw))
-	}
-	switch u.Scheme {
-	case "https":
-		return nil
-	case "http":
-		host := u.Hostname()
-		if host == "127.0.0.1" || host == "::1" || host == "localhost" {
-			return nil
-		}
-		return fmt.Errorf("%w: plaintext http is only allowed for loopback (%s)", ErrConfig, host)
-	default:
-		return fmt.Errorf("%w: unsupported scheme %q", ErrConfig, u.Scheme)
-	}
+	return nil
 }

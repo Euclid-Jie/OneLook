@@ -385,6 +385,10 @@ func (e *Engine) readableCalendars(ctx context.Context) ([]store.Calendar, error
 // complete before the transaction opens, so a failure leaves the cache intact.
 func (e *Engine) syncExternalCalendar(ctx context.Context, cal store.Calendar) CalendarResult {
 	started := e.now()
+	if cal.Source == store.SourceICS {
+		// A subscription has no CalDAV collection: the whole feed is one GET.
+		return e.syncICSFeed(ctx, cal, started)
+	}
 	result := CalendarResult{CalendarID: cal.ID, Source: cal.Source, DisplayName: cal.DisplayName}
 
 	source := caldav.Source(cal.Source)
@@ -513,6 +517,8 @@ func providerLabel(source string) string {
 		return "企业微信日历"
 	case store.SourceICloud:
 		return "iCloud 日历"
+	case store.SourceICS:
+		return "ICS 订阅"
 	default:
 		return source
 	}
@@ -532,26 +538,39 @@ func parseRawEvents(raws []caldav.RawEvent, cal store.Calendar) ([]store.Externa
 		if err != nil {
 			return nil, fmt.Errorf("sync: parse %s of %q: %w", raw.Href, cal.DisplayName, err)
 		}
-		for _, ev := range events {
-			start, end := ev.Start.UnixMilli(), ev.End.UnixMilli()
-			out = append(out, store.ExternalEvent{
-				CalendarID:   cal.ID,
-				UID:          ev.UID,
-				RecurrenceID: ev.RecurrenceID,
-				Summary:      ev.Summary,
-				Description:  ev.Description,
-				Location:     ev.Location,
-				StartMS:      &start,
-				EndMS:        &end,
-				AllDay:       ev.AllDay,
-				RRule:        ev.RRule,
-				ETag:         raw.ETag,
-				Href:         raw.Href,
-				RawICS:       raw.Data,
-			})
-		}
+		out = append(out, externalEventsFrom(events, cal, raw.ETag, raw.Href, raw.Data)...)
 	}
 	return out, nil
+}
+
+// externalEventsFrom maps parsed VEVENTs to cache rows.
+//
+// etag/href/rawICS describe the fetch unit the events came from: one CalDAV
+// resource (its own href, etag and body) or one whole feed (the feed URL, the
+// feed etag and NO body). A feed body is the same string for every row, so
+// storing it per event would multiply an 8 MiB holiday calendar by the number of
+// events in it for no gain — the conditional GET already covers that case.
+func externalEventsFrom(events []ics.Event, cal store.Calendar, etag, href, rawICS string) []store.ExternalEvent {
+	out := make([]store.ExternalEvent, 0, len(events))
+	for _, ev := range events {
+		start, end := ev.Start.UnixMilli(), ev.End.UnixMilli()
+		out = append(out, store.ExternalEvent{
+			CalendarID:   cal.ID,
+			UID:          ev.UID,
+			RecurrenceID: ev.RecurrenceID,
+			Summary:      ev.Summary,
+			Description:  ev.Description,
+			Location:     ev.Location,
+			StartMS:      &start,
+			EndMS:        &end,
+			AllDay:       ev.AllDay,
+			RRule:        ev.RRule,
+			ETag:         etag,
+			Href:         href,
+			RawICS:       rawICS,
+		})
+	}
+	return out
 }
 
 // readWindow is the ±ReadWindowWeeks window of the external cache.

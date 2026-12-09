@@ -178,6 +178,62 @@ func migrationsV2() []migration {
 	return migrationsUpTo(2)
 }
 
+// TestMigrationV6AddsFeedValidators is the ICS-subscription upgrade path: a
+// version 5 database gains the two feed validator columns, every existing
+// calendar keeps NULL (no CalDAV calendar has a feed), and its rows survive.
+func TestMigrationV6AddsFeedValidators(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "feed.db")
+	ctx := context.Background()
+
+	v5, err := openWithMigrations(path, migrationsUpTo(5))
+	if err != nil {
+		t.Fatalf("open v5: %v", err)
+	}
+	if v, err := v5.SchemaVersion(); err != nil || v != 5 {
+		t.Fatalf("fixture version = %d, %v; want 5", v, err)
+	}
+	if _, err := v5.DB().Exec(`INSERT INTO calendars (id, source, url, display_name, is_read, is_write)
+		VALUES (?,?,?,?,1,0)`, "cal-1", SourceWeCom, "https://caldav.wecom.example/calendar/1/", "企微"); err != nil {
+		t.Fatalf("seed calendar: %v", err)
+	}
+	if err := v5.Close(); err != nil {
+		t.Fatalf("close v5: %v", err)
+	}
+
+	upgraded, err := openWithMigrations(path, migrations)
+	if err != nil {
+		t.Fatalf("upgrade to v6: %v", err)
+	}
+	defer upgraded.Close()
+
+	if v, err := upgraded.SchemaVersion(); err != nil || v != SchemaVersion {
+		t.Fatalf("version after upgrade = %d, %v; want %d", v, err, SchemaVersion)
+	}
+	columns := columnsOf(t, upgraded, "calendars")
+	for _, column := range []string{"feed_etag", "feed_last_modified"} {
+		if !columns[column] {
+			t.Fatalf("calendars.%s was not added by migration 6", column)
+		}
+	}
+	var nonNull int
+	if err := upgraded.DB().QueryRow(
+		`SELECT count(*) FROM calendars WHERE feed_etag IS NOT NULL OR feed_last_modified IS NOT NULL`).
+		Scan(&nonNull); err != nil {
+		t.Fatalf("count feed validators: %v", err)
+	}
+	if nonNull != 0 {
+		t.Fatalf("rows with a feed validator = %d; stock calendars must stay NULL", nonNull)
+	}
+
+	cals, err := upgraded.ListCalendars(ctx)
+	if err != nil {
+		t.Fatalf("ListCalendars: %v", err)
+	}
+	if len(cals) != 1 || cals[0].DisplayName != "企微" || !cals[0].IsRead || cals[0].FeedETag != "" {
+		t.Fatalf("calendar after upgrade = %+v", cals)
+	}
+}
+
 func migrationsUpTo(version int) []migration {
 	out := make([]migration, 0, version)
 	for _, m := range migrations {

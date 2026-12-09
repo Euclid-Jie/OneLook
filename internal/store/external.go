@@ -17,7 +17,7 @@ import (
 // Calendar is one discovered/registered calendar.
 type Calendar struct {
 	ID          string
-	Source      string // "wecom" | "icloud"
+	Source      string // "wecom" | "icloud" | "ics"
 	URL         string
 	DisplayName string
 	Color       string // the colour the server publishes
@@ -28,12 +28,19 @@ type Calendar struct {
 	IsWrite       bool
 	LastSyncAt    *int64
 	LastError     string
+	// FeedETag / FeedLastModified are the HTTP validators of a subscribed ICS
+	// feed (conditional GET). They stay empty for every CalDAV calendar.
+	FeedETag         string
+	FeedLastModified string
 }
 
 // Calendar sources.
 const (
 	SourceWeCom  = "wecom"
 	SourceICloud = "icloud"
+	// SourceICS is a subscribed iCalendar feed: the round GETs one URL and caches
+	// its VEVENTs. It is read-only forever — nothing is ever pushed back to it.
+	SourceICS = "ics"
 )
 
 // CalendarID derives the stable primary key of a calendar registration.
@@ -42,7 +49,8 @@ func CalendarID(source, url string) string {
 	return hex.EncodeToString(sum[:])[:16]
 }
 
-const calendarColumns = `id, source, url, display_name, color, color_override, is_read, is_write, last_sync_at, last_error`
+const calendarColumns = `id, source, url, display_name, color, color_override, is_read, is_write,
+	last_sync_at, last_error, feed_etag, feed_last_modified`
 
 // UpsertCalendar registers or refreshes a calendar row.
 func (s *Store) UpsertCalendar(ctx context.Context, c Calendar) error {
@@ -129,9 +137,11 @@ func (s *Store) ListCalendars(ctx context.Context) ([]Calendar, error) {
 			override sql.NullString
 			lastSync sql.NullInt64
 			lastErr  sql.NullString
+			feedTag  sql.NullString
+			feedMod  sql.NullString
 		)
 		if err := rows.Scan(&c.ID, &c.Source, &c.URL, &name, &color, &override,
-			&c.IsRead, &c.IsWrite, &lastSync, &lastErr); err != nil {
+			&c.IsRead, &c.IsWrite, &lastSync, &lastErr, &feedTag, &feedMod); err != nil {
 			return nil, fmt.Errorf("store: scan calendar: %w", err)
 		}
 		c.DisplayName = strOrEmpty(name)
@@ -139,6 +149,8 @@ func (s *Store) ListCalendars(ctx context.Context) ([]Calendar, error) {
 		c.ColorOverride = strOrEmpty(override)
 		c.LastSyncAt = i64Ptr(lastSync)
 		c.LastError = strOrEmpty(lastErr)
+		c.FeedETag = strOrEmpty(feedTag)
+		c.FeedLastModified = strOrEmpty(feedMod)
 		out = append(out, c)
 	}
 	return out, rows.Err()
@@ -153,10 +165,13 @@ func (s *Store) WriteCalendar(ctx context.Context) (Calendar, error) {
 		name     sql.NullString
 		color    sql.NullString
 		override sql.NullString
+		feedTag  sql.NullString
+		feedMod  sql.NullString
 	)
 	err := s.db.QueryRowContext(ctx,
 		`SELECT `+calendarColumns+` FROM calendars WHERE is_write = 1 LIMIT 1`).
-		Scan(&c.ID, &c.Source, &c.URL, &name, &color, &override, &c.IsRead, &c.IsWrite, &lastSync, &lastErr)
+		Scan(&c.ID, &c.Source, &c.URL, &name, &color, &override, &c.IsRead, &c.IsWrite,
+			&lastSync, &lastErr, &feedTag, &feedMod)
 	if err == sql.ErrNoRows {
 		return Calendar{}, fmt.Errorf("store: write calendar: %w", ErrNotFound)
 	}
@@ -168,6 +183,8 @@ func (s *Store) WriteCalendar(ctx context.Context) (Calendar, error) {
 	c.ColorOverride = strOrEmpty(override)
 	c.LastSyncAt = i64Ptr(lastSync)
 	c.LastError = strOrEmpty(lastErr)
+	c.FeedETag = strOrEmpty(feedTag)
+	c.FeedLastModified = strOrEmpty(feedMod)
 	return c, nil
 }
 
@@ -190,6 +207,62 @@ func (s *Store) SetCalendarColor(ctx context.Context, calendarID, color string) 
 		return fmt.Errorf("store: calendar %q: %w", calendarID, ErrNotFound)
 	}
 	return nil
+}
+
+// SetCalendarFeedState records the HTTP validators of a subscribed ICS feed, so
+// the next round can send If-None-Match / If-Modified-Since and be answered with
+// a 304 instead of the whole body.
+func (s *Store) SetCalendarFeedState(ctx context.Context, calendarID, etag, lastModified string) error {
+	return s.WithTx(ctx, func(tx *sql.Tx) error {
+		return SetCalendarFeedStateTx(tx, calendarID, etag, lastModified)
+	})
+}
+
+// SetCalendarFeedStateTx is the transactional form of SetCalendarFeedState.
+func SetCalendarFeedStateTx(tx *sql.Tx, calendarID, etag, lastModified string) error {
+	if calendarID == "" {
+		return fmt.Errorf("store: set feed state: empty calendar id")
+	}
+	if _, err := tx.Exec(
+		`UPDATE calendars SET feed_etag = ?, feed_last_modified = ? WHERE id = ?`,
+		nullStr(etag), nullStr(lastModified), calendarID); err != nil {
+		return fmt.Errorf("store: set feed state %q: %w", calendarID, err)
+	}
+	return nil
+}
+
+// DeleteCalendar removes one registration together with its cached events and
+// sync bookkeeping.
+//
+// The write calendar is refused: it is the projection target of the local plans,
+// so deleting it would leave every dirty occurrence without a destination.
+func (s *Store) DeleteCalendar(ctx context.Context, calendarID string) error {
+	if strings.TrimSpace(calendarID) == "" {
+		return fmt.Errorf("store: delete calendar: empty calendar id")
+	}
+	return s.WithTx(ctx, func(tx *sql.Tx) error {
+		var isWrite int
+		err := tx.QueryRow(`SELECT is_write FROM calendars WHERE id = ?`, calendarID).Scan(&isWrite)
+		if err == sql.ErrNoRows {
+			return fmt.Errorf("store: calendar %q: %w", calendarID, ErrNotFound)
+		}
+		if err != nil {
+			return fmt.Errorf("store: read calendar %q: %w", calendarID, err)
+		}
+		if isWrite != 0 {
+			return fmt.Errorf("store: calendar %q: %w", calendarID, ErrWriteTarget)
+		}
+		for _, stmt := range []string{
+			`DELETE FROM external_events WHERE calendar_id = ?`,
+			`DELETE FROM sync_state WHERE calendar_id = ?`,
+			`DELETE FROM calendars WHERE id = ?`,
+		} {
+			if _, err := tx.Exec(stmt, calendarID); err != nil {
+				return fmt.Errorf("store: delete calendar %q: %w", calendarID, err)
+			}
+		}
+		return nil
+	})
 }
 
 // --------------------------------------------------------- external_events

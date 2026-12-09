@@ -70,7 +70,7 @@ func TestSchemaVersionAndTables(t *testing.T) {
 	// documented columns.
 	expected := map[string][]string{
 		"settings":        {"key", "value"},
-		"calendars":       {"id", "source", "url", "display_name", "color", "is_read", "is_write", "last_sync_at", "last_error"},
+		"calendars":       {"id", "source", "url", "display_name", "color", "color_override", "is_read", "is_write", "last_sync_at", "last_error", "feed_etag", "feed_last_modified"},
 		"external_events": {"id", "calendar_id", "uid", "recurrence_id", "summary", "description", "location", "start_ms", "end_ms", "all_day", "rrule", "etag", "href", "raw_ics", "fetched_at"},
 		"series":          {"id", "title", "notes", "category", "project_id", "rrule", "start_date", "default_time", "default_duration_minutes", "all_day", "timezone", "is_active", "created_at", "updated_at"},
 		"projects":        {"id", "name", "color", "sort_order", "is_archived", "created_at", "updated_at"},
@@ -121,6 +121,14 @@ func TestSchemaVersionAndTables(t *testing.T) {
 	// Schema version 5: the cached DAV href used by the incremental fetch.
 	if !columnsOf(t, s, "external_events")["href"] {
 		t.Error("external_events.href is missing after migration 5")
+	}
+	// Schema version 6: the HTTP validators of a subscribed ICS feed. They live on
+	// the calendars row (one feed = one resource), not on external_events.
+	calendarsColumns := columnsOf(t, s, "calendars")
+	for _, column := range []string{"feed_etag", "feed_last_modified"} {
+		if !calendarsColumns[column] {
+			t.Errorf("calendars.%s is missing after migration 6", column)
+		}
 	}
 }
 

@@ -44,6 +44,22 @@ export namespace main {
 	        this.message = source["message"];
 	    }
 	}
+	export class ICSSubscriptionRequest {
+	    url: string;
+	    name: string;
+	    color: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new ICSSubscriptionRequest(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.url = source["url"];
+	        this.name = source["name"];
+	        this.color = source["color"];
+	    }
+	}
 	export class OccurrenceView {
 	    id: string;
 	    seriesId: string;

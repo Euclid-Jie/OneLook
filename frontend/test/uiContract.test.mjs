@@ -33,6 +33,10 @@ test('the store calls every planned binding by name', () => {
     'GetCalendars',
     'SetCalendarColor',
     'LoadCalendars',
+    // ICS subscriptions: add, probe, unsubscribe.
+    'AddICSSubscription',
+    'TestICSFeed',
+    'DeleteCalendar',
     'ListSeries',
     'OpenMeetingURL',
     'SaveSettings',
@@ -124,6 +128,34 @@ test('the settings dialog keeps passwords write-only and loads calendars', () =>
   assert.match(appGo, /func \(a \*App\) SaveSettings/)
   assert.match(appGo, /secret\.AccountWeComPassword/)
   assert.match(appGo, /secret\.AccountICloudPassword/)
+})
+
+test('the settings dialog owns the ICS subscription lifecycle', () => {
+  const dialog = src('src', 'components', 'SettingsDialog.vue')
+  // Add → tick → probe → unsubscribe, all from the subscription list.
+  assert.match(dialog, /validateSubscription/)
+  assert.match(dialog, /store\.addICSSubscription\(/)
+  assert.match(dialog, /store\.testICSFeed\(/)
+  assert.match(dialog, /store\.deleteCalendar\(/)
+  assert.match(dialog, /data-testid="ics-url"/)
+  assert.match(dialog, /data-testid="ics-add"/)
+  assert.match(dialog, /data-testid="subscription-picker"/)
+  // One feed must appear exactly once: the CalDAV picker filters ICS out.
+  assert.match(dialog, /v-for="cal in cloudCalendars"/)
+  assert.match(dialog, /v-for="cal in subscriptions"/)
+  assert.match(dialog, /pickerCalendars/)
+
+  // The Go side exposes the three bindings the dialog calls.
+  const appGo = repo('app.go')
+  assert.match(appGo, /func \(a \*App\) AddICSSubscription\(req ICSSubscriptionRequest\)/)
+  assert.match(appGo, /func \(a \*App\) TestICSFeed\(url string\) \(ConnectionResult, error\)/)
+  assert.match(appGo, /func \(a \*App\) DeleteCalendar\(id string\) \(\[\]CalendarView, error\)/)
+  // A subscription address with credentials in it never reaches SQLite.
+  assert.match(appGo, /订阅地址里不能带账号密码/)
+  assert.match(appGo, /netguard\.Validate/)
+
+  // The read-only detail dialog names the new source.
+  assert.match(src('src', 'components', 'DetailDialog.vue'), /source === 'ics'\).*'ICS 订阅'/)
 })
 
 test('Go and JS agree on the preset list and the menu size', () => {

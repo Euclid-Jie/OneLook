@@ -17,6 +17,10 @@ import (
 // ErrNotFound is returned for lookups that must exist.
 var ErrNotFound = errors.New("store: not found")
 
+// ErrWriteTarget is returned when an operation would damage the single iCloud
+// write calendar (deleting its registration, for instance).
+var ErrWriteTarget = errors.New("store: calendar is the write target")
+
 // Store is the single SQLite handle used by the UI and the sync worker.
 //
 // Reads may run concurrently; every write goes through WithTx which serialises

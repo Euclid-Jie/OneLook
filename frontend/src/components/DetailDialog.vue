@@ -25,6 +25,7 @@ const sourceLabel = computed(() => {
   const source = props.occurrence.source
   if (source === 'wecom') return '企业微信'
   if (source === 'icloud') return 'iCloud'
+  if (source === 'ics') return 'ICS 订阅'
   return source || '外部'
 })
 

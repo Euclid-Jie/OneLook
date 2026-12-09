@@ -13,6 +13,14 @@ import {
   toggleRead,
   writeCandidates,
 } from '../lib/settingsModel.js'
+import {
+  emptySubscription,
+  pickerCalendars,
+  subscriptionsOf,
+  subscriptionLabel,
+  subscriptionState,
+  validateSubscription,
+} from '../lib/icsModel.js'
 import { usePlannerStore } from '../stores/planner.js'
 
 const emit = defineEmits(['close', 'saved'])
@@ -33,6 +41,10 @@ watch(
 )
 
 const calendars = computed(() => store.calendars || [])
+// The registry holds both worlds: the CalDAV calendars the "日历" fieldset lists
+// and the subscribed feeds, which get their own list (one feed, one row).
+const cloudCalendars = computed(() => pickerCalendars(calendars.value))
+const subscriptions = computed(() => subscriptionsOf(calendars.value))
 const writeOptions = computed(() => writeCandidates(calendars.value))
 const payload = computed(() => toPayload(form))
 
@@ -106,6 +118,83 @@ async function save() {
   } finally {
     busy.value = ''
   }
+}
+
+// ------------------------------------------------------------------ 订阅 ICS
+
+const sub = reactive(emptySubscription())
+const subscriptionTest = ref(null) // { label, result }
+
+// addSubscription registers the feed, ticks it as a read calendar and refreshes
+// the week: a subscription that only appears after the next round would look
+// broken.
+async function addSubscription() {
+  error.value = ''
+  notice.value = ''
+  subscriptionTest.value = null
+  const check = validateSubscription(sub)
+  if (!check.ok) {
+    error.value = check.error
+    return
+  }
+  busy.value = 'ics-add'
+  try {
+    await store.addICSSubscription(check.request)
+    Object.assign(sub, emptySubscription())
+    const settings = await store.loadSettings()
+    Object.assign(form, toForm(settings))
+    notice.value = '已添加订阅，正在同步'
+    // The feed is cached by a sync round; trigger one so the week view fills in
+    // without waiting for the timer, then reload the registry so the row badge
+    // shows the result of that round.
+    await store.triggerSync()
+    await store.loadCalendars()
+    notice.value = '订阅已添加'
+  } catch (err) {
+    error.value = err.message || String(err)
+  } finally {
+    busy.value = ''
+  }
+}
+
+async function testSubscription(url) {
+  error.value = ''
+  subscriptionTest.value = null
+  const target = trim(url)
+  if (!target) {
+    error.value = '请填写订阅地址'
+    return
+  }
+  busy.value = 'ics-test'
+  try {
+    const result = await store.testICSFeed(target)
+    subscriptionTest.value = { label: target, result }
+  } catch (err) {
+    error.value = err.message || String(err)
+  } finally {
+    busy.value = ''
+  }
+}
+
+async function removeSubscription(calendar) {
+  if (!calendar || !calendar.id) return
+  error.value = ''
+  notice.value = ''
+  busy.value = `ics-del-${calendar.id}`
+  try {
+    await store.deleteCalendar(calendar.id)
+    const settings = await store.loadSettings()
+    Object.assign(form, toForm(settings))
+    notice.value = '订阅已删除'
+  } catch (err) {
+    error.value = err.message || String(err)
+  } finally {
+    busy.value = ''
+  }
+}
+
+function trim(value) {
+  return String(value ?? '').trim()
 }
 
 defineExpose({ reload })
@@ -183,8 +272,8 @@ void reload
             </button>
           </div>
 
-          <ul v-if="calendars.length" class="calendar-picker" data-testid="calendar-picker">
-            <li v-for="cal in calendars" :key="cal.id">
+          <ul v-if="cloudCalendars.length" class="calendar-picker" data-testid="calendar-picker">
+            <li v-for="cal in cloudCalendars" :key="cal.id">
               <label class="field-check">
                 <input
                   type="checkbox"
@@ -217,10 +306,10 @@ void reload
               </button>
             </li>
           </ul>
-          <p v-if="calendars.length" class="dialog-hint">
+          <p v-if="cloudCalendars.length" class="dialog-hint">
             服务器没有给出颜色时可以在这里手动指定，手动颜色优先于服务器色；点「自动」回到服务器颜色。
           </p>
-          <p v-else class="dialog-hint">还没有登记的日历 — 先填凭据，再点“加载日历”。</p>
+          <p v-else class="dialog-hint">还没有 CalDAV 日历 — 先填凭据，再点“加载日历”；只想订一个公开的 .ics 链接，用下面那节。</p>
 
           <label class="field">
             <span>写日历（Sp Sync，最多一个）</span>
@@ -231,6 +320,117 @@ void reload
               </option>
             </select>
           </label>
+        </fieldset>
+
+        <fieldset class="field-group">
+          <legend>订阅 ICS（只读）</legend>
+          <div class="field-row">
+            <label class="field field-wide">
+              <span>订阅地址</span>
+              <input
+                v-model="sub.url"
+                type="url"
+                placeholder="https://example.com/calendar.ics"
+                data-testid="ics-url"
+              />
+            </label>
+            <label class="field">
+              <span>名称</span>
+              <input v-model="sub.name" type="text" placeholder="留空用域名" data-testid="ics-name" />
+            </label>
+            <label class="field field-inline">
+              <span>颜色</span>
+              <input v-model="sub.color" type="color" data-testid="ics-color" />
+            </label>
+          </div>
+          <div class="field-row">
+            <button
+              type="button"
+              class="btn btn-ghost"
+              :disabled="busy !== ''"
+              data-testid="ics-add"
+              @click="addSubscription"
+            >
+              添加订阅
+            </button>
+            <button
+              type="button"
+              class="btn btn-ghost"
+              :disabled="busy !== ''"
+              data-testid="ics-test"
+              @click="testSubscription(sub.url)"
+            >
+              测试订阅
+            </button>
+          </div>
+          <p class="dialog-hint">
+            订阅只读：OneLook 只 GET 这个地址，从不写回，也不参与 iCloud 移动端的推送。
+            订阅地址本身往往就是凭据（链接里的 token），它会保存在本地数据库与导出文件里，请只使用只读的订阅链接。
+          </p>
+
+          <ul v-if="subscriptions.length" class="calendar-picker" data-testid="subscription-picker">
+            <li v-for="cal in subscriptions" :key="cal.id" :data-subscription-row="cal.id">
+              <label class="field-check">
+                <input
+                  type="checkbox"
+                  :checked="form.readCalendarIds.includes(cal.id)"
+                  :data-subscription-read="cal.id"
+                  @change="toggle(cal.id)"
+                />
+                <span class="swatch" :style="{ background: cal.color || '#8a94a6' }"></span>
+                <span class="calendar-picker-name" :title="cal.url">{{ subscriptionLabel(cal) }}</span>
+                <span
+                  class="badge"
+                  :class="{ 'badge-error': subscriptionState(cal).error }"
+                  :title="subscriptionState(cal).detail"
+                  :data-subscription-state="cal.id"
+                >
+                  {{ subscriptionState(cal).text }}
+                </span>
+              </label>
+              <input
+                type="color"
+                :value="cal.colorOverride || cal.color || '#8a94a6'"
+                :disabled="colorBusy === cal.id"
+                :title="`自定义「${subscriptionLabel(cal)}」的颜色`"
+                :aria-label="`${subscriptionLabel(cal)} 颜色`"
+                :data-subscription-color="cal.id"
+                @change="setCalendarColor(cal, $event.target.value)"
+              />
+              <button
+                v-if="cal.colorOverride"
+                type="button"
+                class="btn btn-ghost btn-compact"
+                :data-subscription-color-reset="cal.id"
+                title="使用调色板默认色"
+                @click="setCalendarColor(cal, '')"
+              >
+                自动
+              </button>
+              <button
+                type="button"
+                class="btn btn-ghost btn-compact"
+                :disabled="busy !== ''"
+                :data-subscription-test="cal.id"
+                @click="testSubscription(cal.url)"
+              >
+                测试
+              </button>
+              <button
+                type="button"
+                class="btn btn-ghost btn-compact"
+                :disabled="busy !== ''"
+                :data-subscription-delete="cal.id"
+                @click="removeSubscription(cal)"
+              >
+                删除
+              </button>
+            </li>
+          </ul>
+          <p v-else class="dialog-hint">还没有订阅。粘贴一个 .ics 链接再点“添加订阅”。</p>
+          <p class="dialog-hint">
+            取消勾选会停止刷新这个订阅，缓存也随之隐藏；删除会连同缓存一起清除（订阅没有远端可写，不会影响别人）。
+          </p>
         </fieldset>
 
         <fieldset class="field-group">
@@ -284,6 +484,9 @@ void reload
 
         <p v-if="testResult" class="notice" data-testid="test-result">
           {{ testSource === 'wecom' ? '企业微信' : 'iCloud' }}：{{ testResultLine(testResult) }}
+        </p>
+        <p v-if="subscriptionTest" class="notice" data-testid="ics-test-result" :title="subscriptionTest.label">
+          订阅{{ subscriptionTest.result.ok ? '可用' : '不可用' }}：{{ subscriptionTest.result.message }}
         </p>
         <p v-if="notice" class="notice">{{ notice }}</p>
         <p v-if="error" class="notice notice-error">{{ error }}</p>

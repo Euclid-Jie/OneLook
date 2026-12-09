@@ -193,6 +193,33 @@ export const usePlannerStore = defineStore('planner', {
         throw err
       }
     },
+    // addICSSubscription registers one read-only .ics feed. The returned list is
+    // the whole registry, so the settings page and the sidebar refresh together.
+    async addICSSubscription(request) {
+      this.error = ''
+      try {
+        this.calendars = await invoke('AddICSSubscription', request)
+        return this.calendars
+      } catch (err) {
+        this.error = err.message || String(err)
+        throw err
+      }
+    },
+    // deleteCalendar unsubscribes an ICS feed and drops its cached events.
+    async deleteCalendar(id) {
+      this.error = ''
+      try {
+        this.calendars = await invoke('DeleteCalendar', id)
+        await Promise.all([this.loadWeek(), this.loadSkipped(), this.loadCalendars()])
+        return this.calendars
+      } catch (err) {
+        this.error = err.message || String(err)
+        throw err
+      }
+    },
+    async testICSFeed(url) {
+      return invoke('TestICSFeed', url)
+    },
     async loadSyncStatus() {
       try {
         const status = await invoke('GetSyncStatus')

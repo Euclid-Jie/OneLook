@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -16,6 +17,7 @@ import (
 
 	"onelook/internal/caldav"
 	"onelook/internal/lifecycle"
+	"onelook/internal/netguard"
 	"onelook/internal/recurrence"
 	"onelook/internal/secret"
 	"onelook/internal/store"
@@ -204,6 +206,15 @@ type Settings struct {
 type ConnectionResult struct {
 	OK      bool   `json:"ok"`
 	Message string `json:"message"`
+}
+
+// ICSSubscriptionRequest adds one subscribed .ics feed. Name and color are
+// optional: an empty name falls back to the URL host, an empty colour follows
+// the palette fallback of the week view.
+type ICSSubscriptionRequest struct {
+	URL   string `json:"url"`
+	Name  string `json:"name"`
+	Color string `json:"color"`
 }
 
 // Settings keys stored in the settings table.
@@ -1447,6 +1458,138 @@ func (a *App) TestConnection(source string) (ConnectionResult, error) {
 	}
 	check := engine.TestConnection(context.Background(), src)
 	return ConnectionResult{OK: check.OK, Message: check.Message}, nil
+}
+
+// ------------------------------------------------------------------ 订阅 ICS
+
+// AddICSSubscription registers one read-only .ics feed and ticks it as a read
+// calendar, so the next round caches it. Re-subscribing the same URL updates the
+// name/colour instead of registering a second row (calendars.id is derived from
+// source+url).
+//
+// The URL is validated here as well as in the fetcher: this is the boundary that
+// refuses a non-http(s) address or one with credentials inside it before anything
+// reaches SQLite (and therefore the JSON export).
+func (a *App) AddICSSubscription(req ICSSubscriptionRequest) ([]CalendarView, error) {
+	st, err := a.storeReady()
+	if err != nil {
+		return nil, err
+	}
+	target, err := subscriptionURL(req.URL)
+	if err != nil {
+		return nil, err
+	}
+	color := strings.TrimSpace(req.Color)
+	if color != "" && !projectColorPattern.MatchString(color) {
+		return nil, fmt.Errorf("onelook: 颜色必须是 #RGB 或 #RRGGBB")
+	}
+	name := strings.TrimSpace(req.Name)
+	if name == "" {
+		name = subscriptionHost(target)
+	}
+	cal := store.Calendar{
+		ID:          store.CalendarID(store.SourceICS, target),
+		Source:      store.SourceICS,
+		URL:         target,
+		DisplayName: name,
+		IsRead:      true,
+	}
+	ctx := context.Background()
+	if err := a.edit(func() error { return st.UpsertCalendar(ctx, cal) }); err != nil {
+		return nil, err
+	}
+	if color != "" {
+		// A feed publishes no colour of its own, so the user's pick is always the
+		// override column: discovery can never overwrite it.
+		if err := a.edit(func() error { return st.SetCalendarColor(ctx, cal.ID, color) }); err != nil {
+			return nil, err
+		}
+	}
+	return a.GetCalendars()
+}
+
+// DeleteCalendar unsubscribes one ICS feed, dropping its cached events with it.
+//
+// CalDAV registrations are only unticked, never deleted: they are the product of a
+// discovery round and can come back at any moment, while a subscription exists
+// only because the user pasted it.
+func (a *App) DeleteCalendar(id string) ([]CalendarView, error) {
+	st, err := a.storeReady()
+	if err != nil {
+		return nil, err
+	}
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return nil, fmt.Errorf("onelook: empty calendar id")
+	}
+	ctx := context.Background()
+	cals, err := st.ListCalendars(ctx)
+	if err != nil {
+		return nil, err
+	}
+	found := false
+	for _, cal := range cals {
+		if cal.ID == id && cal.Source == store.SourceICS {
+			found = true
+			break
+		}
+	}
+	if !found {
+		return nil, fmt.Errorf("onelook: 只有 ICS 订阅可以删除")
+	}
+	if err := a.edit(func() error { return st.DeleteCalendar(ctx, id) }); err != nil {
+		return nil, err
+	}
+	return a.GetCalendars()
+}
+
+// TestICSFeed is the "测试订阅" button: one GET plus the real parse, no writes.
+func (a *App) TestICSFeed(url string) (ConnectionResult, error) {
+	if _, err := a.storeReady(); err != nil {
+		return ConnectionResult{}, err
+	}
+	target, err := subscriptionURL(url)
+	if err != nil {
+		return ConnectionResult{Message: err.Error()}, nil
+	}
+	a.mu.Lock()
+	engine := a.engine
+	a.mu.Unlock()
+	if engine == nil {
+		return ConnectionResult{Message: ErrNotReady.Error()}, nil
+	}
+	check := engine.TestFeedURL(context.Background(), target)
+	return ConnectionResult{OK: check.OK, Message: check.Message}, nil
+}
+
+// subscriptionURL is the config boundary of a subscription address.
+func subscriptionURL(raw string) (string, error) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return "", fmt.Errorf("onelook: 请填写订阅地址")
+	}
+	if err := netguard.Validate(trimmed); err != nil {
+		return "", fmt.Errorf("onelook: 订阅地址不可用：%v", err)
+	}
+	parsed, err := url.Parse(trimmed)
+	if err != nil {
+		return "", fmt.Errorf("onelook: 订阅地址无法解析：%v", err)
+	}
+	if parsed.User != nil {
+		// Credentials would land in SQLite and in the JSON export.
+		return "", fmt.Errorf("onelook: 订阅地址里不能带账号密码")
+	}
+	return trimmed, nil
+}
+
+// subscriptionHost is the default name of a feed: the host, which is always
+// readable and never a 16-char hash.
+func subscriptionHost(raw string) string {
+	parsed, err := url.Parse(raw)
+	if err != nil || parsed.Hostname() == "" {
+		return raw
+	}
+	return parsed.Hostname()
 }
 
 func parseCalendarSource(source string) (caldav.Source, error) {

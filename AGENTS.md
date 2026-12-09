@@ -12,8 +12,10 @@ Windows 托盘日程软件：Go + Wails v2 + Vue 3 + FullCalendar。当前能力
 ## 硬约束
 
 - 本地 SQLite 是唯一编辑源；iCloud「Sp Sync」只是投影，只写 `onelook-*`。
-- 外部日历（企业微信 / 其它 iCloud）永远只读，不加任何编辑入口。
+- 外部日历（企业微信 / 其它 iCloud / 订阅的 `.ics`）永远只读，不加任何编辑入口。
 - 密码只走 DPAPI（`internal/secret`），不写 DB、日志、导出；日志必须脱敏。
+- 订阅 ICS：一个订阅 = 一个 `calendars` 行（`source='ics'`）+ `external_events` 缓存，只 GET；HTTP 校验器存在 `calendars.feed_etag / feed_last_modified`（条件 GET，304 短路）。`netguard.Validate` 是传输安全与 URL 脱敏（去 query）的唯一出处，caldav 与新代码共用；带 userinfo 的订阅地址必须在配置边界被拒绝。
+- 外部抓取失败一律「保留旧缓存 + 按日历记 last_error」，不允许把整份缓存清空（订阅面里的 404/HTML 登录页同理）。
 - 项目是**归档**不是筛选：侧栏点项目展开任务列表，周视图永远全量；已归档项目目前仍会物化/推送（「归档 = 停推」需要另做）。
 - 日历颜色：服务器颜色 + `calendars.color_override`（手动优先）；缺色时前端按 id 取稳定回退色。
 - 腾讯会议跳转只允许 `wemeet://page/inmeeting` 与 `meeting.tencent.com/dm|j`；Go 侧重建并校验 URL 后再交给 `ShellExecuteW`，不要把原文拼进命令行。
@@ -27,8 +29,10 @@ Windows 托盘日程软件：Go + Wails v2 + Vue 3 + FullCalendar。当前能力
 ## 目录速查
 
 - `internal/caldav`：CalDAV 发现 / 只读抓取 / 写边界 / 颜色归一
-- `internal/sync`：同步轮、物化驱动、手机删除回读
-- `internal/store`：SQLite schema（当前 v5）与持久化
+- `internal/feed`：订阅 `.ics` 的 GET（条件 GET、8 MiB 上限、重定向逐跳校验）
+- `internal/netguard`：传输安全规则（https；明文 http 仅 loopback）+ URL 脱敏
+- `internal/sync`：同步轮、物化驱动、手机删除回读、订阅刷新（`feed.go`）
+- `internal/store`：SQLite schema（当前 v6）与持久化
 - `internal/shell`：Windows URL 启动（`ShellExecuteW`）
 - `frontend/src/lib`：纯函数模型（项目 / 系列 / 日历 / 会议 / 周视图），node 可测
 - `frontend/src/components`：FullCalendar 包装与各个弹窗
