@@ -153,6 +153,54 @@ func TestWindowSlotTimes(t *testing.T) {
 	}
 }
 
+func TestAllDaySpanSnapsToWholeDays(t *testing.T) {
+	day := func(d int) time.Time { return time.Date(2026, 12, d, 0, 0, 0, 0, cst) }
+	at := func(d, h, m int) time.Time { return time.Date(2026, 12, d, h, m, 0, 0, cst) }
+	cases := []struct {
+		name       string
+		start, end time.Time
+		wantStart  time.Time
+		wantEnd    time.Time
+	}{
+		{name: "whole day stays", start: day(9), end: day(10), wantStart: day(9), wantEnd: day(10)},
+		{name: "multi-day stays", start: day(9), end: day(12), wantStart: day(9), wantEnd: day(12)},
+		{
+			// The failure this guard exists for: a 30-minute block left flagged
+			// all-day ("13:00-13:30 全天") would reach the ICS writer as DTSTART
+			// == DTEND and abort the whole round.
+			name: "sub-day span becomes one day", start: at(9, 13, 0), end: at(9, 13, 30),
+			wantStart: day(9), wantEnd: day(10),
+		},
+		{
+			name: "zero-length becomes one day", start: at(9, 13, 0), end: at(9, 13, 0),
+			wantStart: day(9), wantEnd: day(10),
+		},
+		{
+			name: "inverted becomes one day", start: at(9, 13, 0), end: at(9, 9, 0),
+			wantStart: day(9), wantEnd: day(10),
+		},
+		{
+			name: "partial trailing day is covered", start: at(9, 13, 0), end: at(10, 9, 0),
+			wantStart: day(9), wantEnd: day(11),
+		},
+		{
+			name: "start mid-day keeps its day", start: at(9, 23, 30), end: at(10, 1, 0),
+			wantStart: day(9), wantEnd: day(11),
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			startMS, endMS := AllDaySpan(tc.start.UnixMilli(), tc.end.UnixMilli(), cst)
+			if startMS != tc.wantStart.UnixMilli() || endMS != tc.wantEnd.UnixMilli() {
+				t.Fatalf("AllDaySpan = %s..%s; want %s..%s",
+					time.UnixMilli(startMS).In(cst).Format(time.RFC3339),
+					time.UnixMilli(endMS).In(cst).Format(time.RFC3339),
+					tc.wantStart.Format(time.RFC3339), tc.wantEnd.Format(time.RFC3339))
+			}
+		})
+	}
+}
+
 func TestWindowInvalidRrule(t *testing.T) {
 	series := store.Series{ID: "s", Title: "x", RRule: "FREQ=NOPE", StartDate: "2026-11-17",
 		Timezone: "Asia/Shanghai", IsActive: true}

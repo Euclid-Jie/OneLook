@@ -1052,11 +1052,19 @@ func (a *App) OverrideOccurrence(id string, req OverrideRequest) (OccurrenceView
 				return err
 			}
 
-			sameAsDefault := slot.StartMS == req.StartMS && slot.EndMS == req.EndMS && slot.AllDay == req.AllDay
+			startMS, endMS := req.StartMS, req.EndMS
+			if req.AllDay {
+				// An all-day occurrence is a whole-date range with an exclusive
+				// DTEND. Snap here so a mid-day or sub-day payload can never reach
+				// the ICS writer, where it would fail the entire sync round.
+				startMS, endMS = recurrence.AllDaySpan(startMS, endMS, loc)
+			}
+
+			sameAsDefault := slot.StartMS == startMS && slot.EndMS == endMS && slot.AllDay == req.AllDay
 			if sameAsDefault {
 				err = recurrence.ResetToDefault(&o, slot)
 			} else {
-				err = recurrence.Move(&o, req.StartMS, req.EndMS, req.AllDay)
+				err = recurrence.Move(&o, startMS, endMS, req.AllDay)
 			}
 			if err != nil {
 				return err

@@ -106,6 +106,39 @@ func SlotTimes(allDay bool, defaultTime string, durationMinutes int, slotDate st
 	return start.UnixMilli(), end.UnixMilli(), nil
 }
 
+// AllDaySpan snaps a span onto whole local days.
+//
+// An all-day event is a date range whose DTEND is exclusive (RFC 5545), so the
+// only valid shape is "midnight of day D" → "midnight of day D+n", n >= 1.
+// A payload that starts mid-day, covers less than a day, or ends before it
+// starts is widened to exactly one day — the same rule the drag layer applies
+// when a timed block is dropped on the all-day row. Without this, such a row
+// would only fail later in the ICS writer ("all-day DTEND must be after
+// DTSTART"), which aborts the whole sync round.
+func AllDaySpan(startMS, endMS int64, loc *time.Location) (int64, int64) {
+	if loc == nil {
+		loc = time.Local
+	}
+	start := time.UnixMilli(startMS)
+	end := time.UnixMilli(endMS)
+	startDay := midnightIn(start, loc)
+	endDay := midnightIn(end, loc)
+	if end.After(endDay) {
+		// Exclusive end lands inside day D: D is covered, so close after it.
+		endDay = endDay.AddDate(0, 0, 1)
+	}
+	if !endDay.After(startDay) {
+		endDay = startDay.AddDate(0, 0, 1)
+	}
+	return startDay.UnixMilli(), endDay.UnixMilli()
+}
+
+// midnightIn is local midnight of t's calendar day in loc.
+func midnightIn(t time.Time, loc *time.Location) time.Time {
+	local := t.In(loc)
+	return time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, loc)
+}
+
 // ParseClock parses "HH:MM" (24h).
 func ParseClock(value string) (hour, minute int, err error) {
 	if len(value) != 5 || value[2] != ':' {

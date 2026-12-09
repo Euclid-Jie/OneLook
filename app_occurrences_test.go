@@ -1,13 +1,101 @@
 package main
 
 import (
+	"context"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
+	"onelook/internal/ics"
 	"onelook/internal/secret"
 	"onelook/internal/store"
 )
+
+// TestAllDayOverrideSnapsToWholeDay pins the invariant the ICS writer relies on:
+// an all-day occurrence is a whole-date range (DTEND exclusive). A 30-minute
+// payload flagged all-day used to be stored verbatim and then failed the whole
+// sync round with "all-day DTEND (X) must be after DTSTART (X)".
+func TestAllDayOverrideSnapsToWholeDay(t *testing.T) {
+	st, err := store.Open(filepath.Join(t.TempDir(), "onelook.db"))
+	if err != nil {
+		t.Fatalf("store.Open: %v", err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	app := &App{st: st, vault: secret.NewMemory(), logger: secret.NewLogger(nil)}
+
+	loc, err := time.LoadLocation("Asia/Shanghai")
+	if err != nil {
+		t.Fatalf("load location: %v", err)
+	}
+	now := time.Now().In(loc)
+	today := now.Format("2006-01-02")
+	dayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc)
+
+	created, err := app.CreateSeries(SeriesRequest{
+		Title:     "月度复盘",
+		RRule:     "FREQ=DAILY;INTERVAL=1",
+		StartDate: today,
+		AllDay:    true,
+		Timezone:  "Asia/Shanghai",
+	})
+	if err != nil {
+		t.Fatalf("CreateSeries: %v", err)
+	}
+	occurrences, err := app.GetOccurrences(dayStart.UnixMilli(), dayStart.AddDate(0, 0, 2).UnixMilli())
+	if err != nil {
+		t.Fatalf("GetOccurrences: %v", err)
+	}
+	if len(occurrences) == 0 {
+		t.Fatal("no occurrence to override")
+	}
+	target := occurrences[0]
+
+	// 13:00-13:30 flagged all-day: less than a day, mid-day start.
+	payload := dayStart.Add(13 * time.Hour)
+	moved, err := app.OverrideOccurrence(target.ID, OverrideRequest{
+		StartMS: payload.UnixMilli(),
+		EndMS:   payload.Add(30 * time.Minute).UnixMilli(),
+		AllDay:  true,
+	})
+	if err != nil {
+		t.Fatalf("OverrideOccurrence: %v", err)
+	}
+	wantStart := dayStart.UnixMilli()
+	wantEnd := dayStart.AddDate(0, 0, 1).UnixMilli()
+	if moved.StartMS != wantStart || moved.EndMS != wantEnd {
+		t.Fatalf("all-day override = %d..%d; want local midnight..next midnight %d..%d",
+			moved.StartMS, moved.EndMS, wantStart, wantEnd)
+	}
+	if !moved.AllDay {
+		t.Fatal("the override must stay all-day")
+	}
+
+	// The stored row is exactly what the sync builds from: it must survive Build.
+	row, err := st.GetOccurrence(context.Background(), target.ID)
+	if err != nil {
+		t.Fatalf("GetOccurrence: %v", err)
+	}
+	if row.StartMS == nil || row.EndMS == nil {
+		t.Fatal("stored occurrence has no start/end")
+	}
+	body, err := ics.Build(ics.BuildInput{
+		UID:     row.ICloudUID,
+		Summary: created.Title,
+		AllDay:  row.AllDay,
+		Start:   time.UnixMilli(*row.StartMS),
+		End:     time.UnixMilli(*row.EndMS),
+		Zone:    loc,
+	})
+	if err != nil {
+		t.Fatalf("ics.Build rejected the stored all-day row: %v", err)
+	}
+	startLine := "DTSTART;VALUE=DATE:" + dayStart.Format("20060102")
+	endLine := "DTEND;VALUE=DATE:" + dayStart.AddDate(0, 0, 1).Format("20060102")
+	if !strings.Contains(body, startLine) || !strings.Contains(body, endLine) {
+		t.Fatalf("ICS body lacks %q/%q:\n%s", startLine, endLine, body)
+	}
+}
 
 // TestOccurrenceBindingsRoundTrip exercises the occurrence bindings the week
 // view calls: GetOccurrences -> OverrideOccurrence -> ResetOccurrence, plus
