@@ -28,6 +28,9 @@ Windows 托盘日程软件：Go + Wails v2 + Vue 3 + FullCalendar。当前能力
 
 ## 目录速查
 
+- `api_server.go` / `api_handlers.go`：本地 CLI HTTP API（仅 `127.0.0.1`、无 Token；Host 校验 + 写请求必须 `application/json`），复用 App 方法并推 `occurrence:changed`
+- `internal/apiconfig`：数据目录与 `runtime.json` 约定（App 与 CLI 共用；`ONELOOK_DATA_DIR` 覆盖）
+- `cmd/onelook-cli`：`onelook-cli.exe` 客户端（文档 `docs/onelook-cli.md`，AI skill `skills/onelook/SKILL.md`）
 - `internal/caldav`：CalDAV 发现 / 只读抓取 / 写边界 / 颜色归一
 - `internal/feed`：订阅 `.ics` 的 GET（条件 GET、8 MiB 上限、重定向逐跳校验）
 - `internal/netguard`：传输安全规则（https；明文 http 仅 loopback）+ URL 脱敏

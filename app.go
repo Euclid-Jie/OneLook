@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"onelook/internal/apiconfig"
 	"onelook/internal/caldav"
 	"onelook/internal/lifecycle"
 	"onelook/internal/netguard"
@@ -282,6 +283,10 @@ type App struct {
 
 	syncCancel context.CancelFunc
 	syncWG     sync.WaitGroup
+
+	// api is the loopback HTTP surface used by onelook-cli (see api_server.go).
+	apiMu sync.Mutex
+	api   *localAPI
 }
 
 // NewApp builds the app shell; real resources are opened in startup.
@@ -303,15 +308,11 @@ func (a *App) now() time.Time {
 }
 
 // dataDir resolves the writable data directory (override: ONELOOK_DATA_DIR).
+//
+// It is the same directory onelook-cli reads runtime.json from, so the app and
+// the CLI can never disagree about where the database lives.
 func dataDir() string {
-	if v := strings.TrimSpace(os.Getenv("ONELOOK_DATA_DIR")); v != "" {
-		return v
-	}
-	base, err := os.UserConfigDir()
-	if err != nil {
-		base = "."
-	}
-	return filepath.Join(base, lifecycle.AppName)
+	return apiconfig.DataDir()
 }
 
 // startup opens the database, the credential vault and materializes the window.
@@ -381,6 +382,12 @@ func (a *App) startup(ctx context.Context) {
 	// and stops with the app's context.
 	a.startScheduler(ctx)
 
+	// The local CLI API is always on: loopback only, no token (single-user).
+	// A bind failure must not stop the app, only lose the CLI surface.
+	if err := a.startAPIServer(); err != nil {
+		a.logger.Printf("%s: local API unavailable: %v", lifecycle.AppName, err)
+	}
+
 	// A previous shutdown with unsynced changes asks for an early round.
 	if v, ok, err := st.GetSetting(ctx, settingNeedsStartupSync); err == nil && ok && v == "1" {
 		// Tracked like the scheduler so shutdown waits for it before the
@@ -397,6 +404,7 @@ func (a *App) startup(ctx context.Context) {
 
 // shutdown applies the exit policy.
 func (a *App) shutdown(_ context.Context) {
+	a.stopAPIServer()
 	a.stopScheduler()
 	if a.st == nil {
 		return
