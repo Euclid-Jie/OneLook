@@ -18,7 +18,8 @@ Windows 托盘日程软件：Go + Wails v2 + Vue 3 + FullCalendar。当前能力
 - 外部抓取失败一律「保留旧缓存 + 按日历记 last_error」，不允许把整份缓存清空（订阅面里的 404/HTML 登录页同理）。
 - 项目是**归档**不是筛选：侧栏点项目展开任务列表，周视图永远全量；已归档项目目前仍会物化/推送（「归档 = 停推」需要另做）。
 - 日历颜色：服务器颜色 + `calendars.color_override`（手动优先）；缺色时前端按 id 取稳定回退色。
-- 腾讯会议跳转只允许 `wemeet://page/inmeeting` 与 `meeting.tencent.com/dm|j`；Go 侧重建并校验 URL 后再交给 `ShellExecuteW`，不要把原文拼进命令行。
+- 腾讯会议跳转只允许 `wemeet://page/inmeeting` 与 `meeting.tencent.com/dm|j`；Go 侧重建并校验 URL 后再交给 `ShellExecuteW`，不要把原文拼进命令行。会议卡片（`frontend/src/components/MeetingBlock.vue`）三处共用：外部只读详情的 `DetailDialog`、本地计划的 `SeriesDialog` / `OccurrenceDialog`；本地计划的会议号/密码就在备注里，不要只在外置详情里做。
+- 对话新建只提议不写库：`internal/ai` 只调接口并解析 `{reply, action}`，保存必须在编辑弹窗里走 `CreateSeries`；API Key 与 CalDAV 密码一样走 DPAPI（`secret.AccountAIApiKey`，不回显、不进 DB/日志/导出），接口地址走 `netguard.Validate`（https；明文 http 仅回环）。剪贴板入口已按用户要求删除，不要重新加回。
 - 拖拽规则：全天 → 时间格固定 30 分钟；时间格 → 全天占一整天。
 - 点击语义：本地日程**左键单击 = 编辑整个系列**（不弹菜单、零延迟），**右键 = 五项菜单**（`eventDidMount` 挂 `contextmenu`、`eventWillUnmount` 卸，FC 没有 contextmenu 回调）；外部只读事件左键 `openDetail`，不挂右键。拖拽/缩放收尾时浏览器仍会补一个 `click`（mousedown+mouseup 同一元素），靠 `eventDragStart/Stop`、`eventResizeStart/Stop` 置位抑制，否则每拖一次都蹦弹窗——别改成单击延迟判双击的方案（那会把单击拖进 ~230ms）。
 - 托盘点击：左键 = 显示并聚焦主窗口（`systray.SetOnTapped`，在 `newTray` 里注册），右键 = 菜单（不设 `SetOnSecondaryTapped`）。handler 只能在 `newTray` 设，不能挪进 `onReady`：消息线程读它，需要 goroutine 启动建立的 happens-before。库固定用 `fyne.io/systray`；getlantern v1.2.2 把左右键都喂给 `showMenu` 且没有点击回调。
@@ -40,3 +41,5 @@ Windows 托盘日程软件：Go + Wails v2 + Vue 3 + FullCalendar。当前能力
 - `frontend/src/lib`：纯函数模型（项目 / 系列 / 日历 / 会议 / 周视图），node 可测
 - `frontend/src/components`：FullCalendar 包装与各个弹窗
 - `meeting.go`：腾讯会议 URL 校验 + 一键入会 binding
+- `ai_bindings.go` / `internal/ai`：对话新建的 `AIPlanConversation` binding 与 OpenAI 兼容客户端（`ai.base_url` / `ai.model` + DPAPI 存 Key）
+- `frontend/src/components/MeetingBlock.vue`：会议号/密码/加入会议卡片（外部详情与本地计划弹窗共用）

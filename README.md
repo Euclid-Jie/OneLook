@@ -29,8 +29,9 @@
 - **多源只读日历**：支持聚合企业微信、iCloud 其它日历，并可自定义覆盖显示颜色。
 - **订阅 ICS**：粘贴 `.ics` 链接（节假日、赛程、共享日历等）即可只读订阅；支持条件 GET（`ETag` / `Last-Modified`），未变化时 304 跳过，解析失败时保留旧缓存。
 - **稳健同步**：定时拉取外部日历 → 窗口物化 → 仅写 `onelook-*` 到写日历；支持指纹短路、412 冲突重试、`pending_deletes` 重试与手机端删除回读。
-- **腾讯会议一键入会**：自动从外部日程描述识别会议号、密码与邀请链接，校验后一键拉起入会。
+- **腾讯会议一键入会**：从日程描述（外部只读事件与本地计划均支持）识别会议号、密码与邀请链接，校验后一键拉起入会。
 - **本地 CLI（AI 接入）**：进程内 `127.0.0.1` HTTP API + `onelook-cli`，供本机其他 AI / 脚本新建/修改/查询日程、移动/跳过单次日程、管理项目；无 Token（单人本机），OneLook 启动后自动监听。
+- **对话新建**：工具栏「对话新建」打开文字对话面板，在「设置 → AI 对话新建」配好 OpenAI 兼容接口（接口地址 / 模型 ID / DPAPI 存的 API Key）后，用一句话描述日程（也可以直接粘贴一整段会议通知）；AI 只给出建议卡片，点「填入新建计划」才打开编辑框并走正常 `CreateSeries` 保存（不会静默创建）。本地计划带会议号/密码时，编辑弹窗里同样有会议号/密码与「加入会议」。
 - **托盘与安全**：左键点击托盘图标直接唤醒聚焦，右键弹菜单；关闭窗口隐藏至托盘、三态图标、单实例、开机自启、Windows DPAPI 加密存密码、脱敏日志、退出自动 JSON 备份。
 
 ---
@@ -74,7 +75,7 @@ onelook-cli occurrences skip <occurrenceId>
   - `onelook.db`：本地 SQLite（唯一编辑源）
   - `onelook-export.json`：退出时自动导出的 JSON 备份
   - `onelook.log`：诊断日志（已自动脱敏、带大小上限）
-  - `secrets\`：通过 Windows DPAPI 加密保存的凭据
+  - `secrets\`：通过 Windows DPAPI 加密保存的凭据（CalDAV 密码，以及对话新建的 API Key `onelook/ai/api_key`）
   - `runtime.json`：本地 CLI API 的监听端口（OneLook 运行时存在，退出时删除）
 - **密码只走 DPAPI**，绝不写入 SQLite、日志或导出文件。
 
@@ -145,6 +146,7 @@ wails build -platform windows/amd64 -ldflags "-H windowsgui"
 
 ```text
 main.go / app.go / tray.go / window.go / scheduler.go   应用入口、Wails bindings、托盘、同步定时器
+ai_bindings.go / internal/ai                           对话新建：OpenAI 兼容 /chat/completions（只提议，不写库）
 api_server.go / api_handlers.go                        本地 CLI HTTP API（loopback、无 Token）
 cmd/onelook-cli     CLI 客户端（onelook-cli.exe）
 internal/apiconfig  数据目录与 runtime.json 约定（App 与 CLI 共用）

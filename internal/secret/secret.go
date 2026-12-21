@@ -26,6 +26,7 @@ var ErrUnsupported = errors.New("secret: DPAPI is only available on Windows")
 const (
 	AccountWeComPassword  = "onelook/wecom/password"
 	AccountICloudPassword = "onelook/icloud/password"
+	AccountAIApiKey       = "onelook/ai/api_key"
 )
 
 // Store is the minimal credential backend (DPAPI on Windows, Memory in tests).

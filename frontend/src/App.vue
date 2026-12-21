@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
+import AiPlanPanel from './components/AiPlanPanel.vue'
 import DetailDialog from './components/DetailDialog.vue'
 import OccurrenceDialog from './components/OccurrenceDialog.vue'
 import OccurrenceMenu from './components/OccurrenceMenu.vue'
@@ -37,6 +38,7 @@ const settingsOpen = ref(false)
 const projectsOpen = ref(false)
 const skippedOpen = ref(false)
 const skippedBusyId = ref('')
+const aiPanelOpen = ref(false)
 
 // --------------------------------------------------------------- layout state
 // The sidebar remembers its folded state; 188px open / 44px folded.
@@ -281,6 +283,12 @@ async function onSettingsSaved() {
   await store.loadSidebar()
 }
 
+// 对话新建面板里的建议卡片在这里落地成预填的新建计划对话框（保存仍走弹窗）。
+function onAiPrefill(prefill) {
+  aiPanelOpen.value = false
+  seriesDialog.value = { series: null, prefill: { ...prefill } }
+}
+
 // ---------------------------------------------------------------------- theme
 // The `theme` setting (system | light | dark) drives one data attribute; the
 // stylesheet only holds CSS variables, so no theme library is needed.
@@ -355,6 +363,25 @@ onBeforeUnmount(() => {
           @click="store.triggerSync()"
         >
           立即同步
+        </button>
+        <button
+          type="button"
+          class="btn btn-ghost btn-compact ai-entry"
+          data-testid="open-ai-panel"
+          title="对话新建日程"
+          :disabled="!connected"
+          @click="aiPanelOpen = true"
+        >
+          <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+            <path
+              d="M2 3.2h12v7.2H7.2L3.8 13v-2.6H2z"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.3"
+              stroke-linejoin="round"
+            />
+          </svg>
+          对话新建
         </button>
         <button
           type="button"
@@ -618,6 +645,8 @@ onBeforeUnmount(() => {
     />
 
     <ProjectDialog v-if="projectsOpen" @close="projectsOpen = false" />
+
+    <AiPlanPanel v-if="aiPanelOpen" @prefill="onAiPrefill" @close="aiPanelOpen = false" />
 
     <SettingsDialog
       v-if="settingsOpen"

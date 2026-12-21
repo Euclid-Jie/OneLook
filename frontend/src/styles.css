@@ -1707,6 +1707,11 @@ ul.notice {
   background: var(--ol-surface-2);
 }
 
+/* Inside a scrolling dialog body the body already carries the 14px gutter. */
+.dialog-body .meeting {
+  margin: 10px 0 0;
+}
+
 .meeting-head {
   display: flex;
   align-items: baseline;
@@ -1981,4 +1986,130 @@ ul.notice {
   font-size: 9.5px;
   letter-spacing: 0.04em;
   color: var(--ol-ink-2);
+}
+
+/* --- dialog AI panel entry --- */
+
+/* Toolbar entry icon. */
+.ai-entry {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ai-entry svg {
+  width: 10px;
+  height: 10px;
+  flex: none;
+}
+
+.dialog.ai-panel {
+  width: min(560px, 100%);
+}
+
+.ai-log {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 120px;
+  max-height: 300px;
+  overflow-y: auto;
+  margin-bottom: var(--ol-space-2);
+  padding: 8px;
+  border: 1px solid var(--ol-rule-soft);
+  border-radius: var(--ol-radius);
+  background: var(--ol-paper);
+}
+
+.ai-turn {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ai-turn.is-user {
+  align-items: flex-end;
+}
+
+.ai-bubble {
+  max-width: 92%;
+  padding: 5px 8px;
+  border-radius: var(--ol-radius);
+  background: var(--ol-surface);
+  border: 1px solid var(--ol-rule-soft);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.ai-turn.is-user .ai-bubble {
+  background: var(--ol-surface-2);
+}
+
+.ai-role {
+  display: inline-block;
+  margin-right: 6px;
+  font-family: var(--ol-font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+  color: var(--ol-ink-3);
+}
+
+.ai-text {
+  font-size: var(--ol-font-size-small);
+}
+
+.ai-action {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 4px 8px;
+  border-left: 2px solid var(--ol-signal);
+  background: var(--ol-signal-wash);
+  border-radius: var(--ol-radius-sm);
+}
+
+.ai-action-line {
+  flex: 1 1 160px;
+  min-width: 0;
+  font-family: var(--ol-font-mono);
+  font-size: 10px;
+  color: var(--ol-ink-2);
+  word-break: break-word;
+}
+
+.ai-action-line.is-bad {
+  color: var(--ol-danger-text);
+}
+
+.ai-status {
+  margin: 0 0 var(--ol-space-1);
+  font-family: var(--ol-font-mono);
+  font-size: var(--ol-font-size-tiny);
+  color: var(--ol-ink-2);
+}
+
+.ai-compose {
+  display: flex;
+  align-items: stretch;
+  gap: var(--ol-space-2);
+}
+
+.ai-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  resize: vertical;
+  font: inherit;
+  font-size: var(--ol-font-size-small);
+  padding: 5px 7px;
+  border: 1px solid var(--ol-rule);
+  border-radius: var(--ol-radius-sm);
+  background: var(--ol-surface);
+  color: var(--ol-ink);
+}
+
+.ai-foot-hint {
+  margin-right: auto;
+  font-size: var(--ol-font-size-tiny);
+  color: var(--ol-ink-3);
 }

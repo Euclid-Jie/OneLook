@@ -176,6 +176,12 @@ export const usePlannerStore = defineStore('planner', {
     async joinMeeting(url) {
       return invoke('OpenMeetingURL', url)
     },
+    // aiPlanConversation sends one user/assistant turn to the configured
+    // OpenAI-compatible endpoint and returns { reply, action }. Proposing never
+    // writes: the save still goes through createSeries.
+    async aiPlanConversation(messages) {
+      return invoke('AIPlanConversation', messages)
+    },
     // setProjectArchived is the one-click "归档"/"恢复" of a shelf row. The
     // week is refreshed too, because a plan keeps showing whether its project
     // is filed open or archived.

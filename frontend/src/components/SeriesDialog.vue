@@ -1,6 +1,7 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
 
+import MeetingBlock from './MeetingBlock.vue'
 import { previewSlots } from '../lib/presetPreview.js'
 import {
   NEW_PROJECT_ID,
@@ -206,6 +207,8 @@ function dismissWarnings() {
           <span>备注</span>
           <textarea v-model="draft.notes" rows="2"></textarea>
         </label>
+
+        <MeetingBlock :notes="draft.notes" :title="draft.title" />
 
         <label class="field">
           <span>项目</span>

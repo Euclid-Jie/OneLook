@@ -1,3 +1,78 @@
+export namespace ai {
+	
+	export class Action {
+	    title: string;
+	    notes: string;
+	    rrule: string;
+	    startDate: string;
+	    defaultTime: string;
+	    durationMinutes: number;
+	    allDay: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new Action(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.title = source["title"];
+	        this.notes = source["notes"];
+	        this.rrule = source["rrule"];
+	        this.startDate = source["startDate"];
+	        this.defaultTime = source["defaultTime"];
+	        this.durationMinutes = source["durationMinutes"];
+	        this.allDay = source["allDay"];
+	    }
+	}
+	export class Message {
+	    role: string;
+	    content: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Message(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.role = source["role"];
+	        this.content = source["content"];
+	    }
+	}
+	export class Plan {
+	    reply: string;
+	    action?: Action;
+	
+	    static createFrom(source: any = {}) {
+	        return new Plan(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.reply = source["reply"];
+	        this.action = this.convertValues(source["action"], Action);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+
+}
+
 export namespace main {
 	
 	export class CalendarView {
@@ -287,6 +362,10 @@ export namespace main {
 	    icloudPassword?: string;
 	    wecomPasswordStored: boolean;
 	    icloudPasswordStored: boolean;
+	    aiBaseUrl: string;
+	    aiModel: string;
+	    aiKeyStored: boolean;
+	    aiApiKey?: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new Settings(source);
@@ -310,6 +389,10 @@ export namespace main {
 	        this.icloudPassword = source["icloudPassword"];
 	        this.wecomPasswordStored = source["wecomPasswordStored"];
 	        this.icloudPasswordStored = source["icloudPasswordStored"];
+	        this.aiBaseUrl = source["aiBaseUrl"];
+	        this.aiModel = source["aiModel"];
+	        this.aiKeyStored = source["aiKeyStored"];
+	        this.aiApiKey = source["aiApiKey"];
 	    }
 	}
 	export class SyncStatus {

@@ -1,6 +1,7 @@
 <script setup>
 import { computed, reactive, watch } from 'vue'
 
+import MeetingBlock from './MeetingBlock.vue'
 import { formatTime, toDateKey } from '../lib/weekView.js'
 
 // "编辑本次": move / resize / all-day one occurrence.
@@ -84,6 +85,12 @@ function save() {
       <p v-if="occurrence.defaultStartMs" class="dialog-hint">
         系列默认：{{ toDateKey(occurrence.defaultStartMs) }} {{ occurrence.allDay ? '全天' : formatTime(occurrence.defaultStartMs) }}
       </p>
+
+      <MeetingBlock
+        :notes="occurrence.notes"
+        :location="occurrence.location"
+        :title="occurrence.title"
+      />
 
       <footer class="dialog-foot">
         <button type="button" class="btn" :disabled="!valid" @click="save">保存</button>

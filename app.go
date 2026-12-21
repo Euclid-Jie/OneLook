@@ -201,6 +201,12 @@ type Settings struct {
 	// PasswordStored reports whether a password exists, without revealing it.
 	WeComPasswordStored  bool `json:"wecomPasswordStored"`
 	ICloudPasswordStored bool `json:"icloudPasswordStored"`
+	// AI chat endpoint (OpenAI-compatible). APIKey is write-only and goes
+	// to the DPAPI vault; AIKeyStored reports its existence.
+	AIBaseURL   string `json:"aiBaseUrl"`
+	AIModel     string `json:"aiModel"`
+	AIKeyStored bool   `json:"aiKeyStored"`
+	AIAPIKey    string `json:"aiApiKey,omitempty"`
 }
 
 // ConnectionResult is the "测试连接" outcome.
@@ -232,6 +238,8 @@ const (
 	settingAutostartPending = "app.autostart_pending"
 	settingTheme            = "app.theme"
 	settingNeedsStartupSync = "app.needs_startup_sync"
+	settingAIBaseURL        = "ai.base_url"
+	settingAIModel          = "ai.model"
 	settingLastSyncAt       = "sync.last_sync_at"
 	settingLastError        = "sync.last_error"
 )
@@ -1652,7 +1660,9 @@ func (a *App) GetSettings() (Settings, error) {
 		WindowDays:          intSetting(all, settingWindowDays, recurrence.WindowDays),
 		LaunchAtStartup:     all[settingLaunchAtStartup] == "1",
 		Theme:               all[settingTheme],
-		AutostartPending:    all[settingAutostartPending] == "1"}
+		AutostartPending:    all[settingAutostartPending] == "1",
+		AIBaseURL:           all[settingAIBaseURL],
+		AIModel:             all[settingAIModel]}
 	// The calendars table is the source of truth for the read/write selection;
 	// the settings row only mirrors the write calendar for diagnostics.
 	if cals, listErr := st.ListCalendars(ctx); listErr == nil {
@@ -1673,6 +1683,9 @@ func (a *App) GetSettings() (Settings, error) {
 		}
 		if _, err := a.vault.Get(secret.AccountICloudPassword); err == nil {
 			s.ICloudPasswordStored = true
+		}
+		if _, err := a.vault.Get(secret.AccountAIApiKey); err == nil {
+			s.AIKeyStored = true
 		}
 	}
 	return s, nil
@@ -1708,6 +1721,8 @@ func (a *App) SaveSettings(s Settings) error {
 		settingWindowDays:      strconv.Itoa(clampInt(s.WindowDays, 7, 31, recurrence.WindowDays)),
 		settingLaunchAtStartup: boolSetting(s.LaunchAtStartup),
 		settingTheme:           strings.TrimSpace(s.Theme),
+		settingAIBaseURL:       strings.TrimSpace(s.AIBaseURL),
+		settingAIModel:         strings.TrimSpace(s.AIModel),
 	}
 	err = st.WithTx(ctx, func(tx *sql.Tx) error {
 		for k, v := range values {
@@ -1738,6 +1753,11 @@ func (a *App) SaveSettings(s Settings) error {
 		if s.ICloudPassword != "" {
 			if err := a.vault.Set(secret.AccountICloudPassword, s.ICloudPassword); err != nil {
 				return fmt.Errorf("onelook: store iCloud password: %w", err)
+			}
+		}
+		if s.AIAPIKey != "" {
+			if err := a.vault.Set(secret.AccountAIApiKey, s.AIAPIKey); err != nil {
+				return fmt.Errorf("onelook: store AI API key: %w", err)
 			}
 		}
 	}
@@ -1868,8 +1888,8 @@ func (a *App) loadSecretValues() []string {
 	if vault == nil {
 		return nil
 	}
-	out := make([]string, 0, 2)
-	for _, account := range []string{secret.AccountWeComPassword, secret.AccountICloudPassword} {
+	out := make([]string, 0, 3)
+	for _, account := range []string{secret.AccountWeComPassword, secret.AccountICloudPassword, secret.AccountAIApiKey} {
 		if value, err := vault.Get(account); err == nil && value != "" {
 			out = append(out, value)
 		}

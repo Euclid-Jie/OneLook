@@ -124,17 +124,32 @@ test('isTencentMeeting answers for a whole occurrence, not just a string', () =>
   assert.match(css, /\.ol-chip-meeting \{[^}]*color: var\(--ol-meeting\)/)
 })
 
-test('the detail dialog wires the parse, the copy and the join binding', () => {
-  const dialog = src('src', 'components', 'DetailDialog.vue')
-  assert.match(dialog, /parseTencentMeeting/)
-  assert.match(dialog, /data-testid="meeting-block"/)
-  assert.match(dialog, /data-testid="meeting-join"/)
-  assert.match(dialog, /meeting\.codeLabel/)
-  assert.match(dialog, /meeting\.password/)
-  assert.match(dialog, /bodyNotes/)
-  assert.match(dialog, /stripMeetingDetails/)
-  assert.match(dialog, /store\.joinMeeting\(meeting\.value\.joinURL\)/)
-  assert.match(dialog, /navigator\.clipboard/)
+test('the meeting block wires the parse, the copy and the join binding', () => {
+  const block = src('src', 'components', 'MeetingBlock.vue')
+  assert.match(block, /parseTencentMeeting/)
+  assert.match(block, /data-testid="meeting-block"/)
+  assert.match(block, /data-testid="meeting-join"/)
+  assert.match(block, /meeting\.codeLabel/)
+  assert.match(block, /meeting\.password/)
+  assert.match(block, /store\.joinMeeting\(meeting\.value\.joinURL\)/)
+  assert.match(block, /navigator\.clipboard/)
+
+  // Shared by the read-only detail dialog AND the local plan dialogs: a plan
+  // created from a pasted invitation carries the meeting in its notes.
+  const detail = src('src', 'components', 'DetailDialog.vue')
+  assert.match(detail, /<MeetingBlock/)
+  assert.match(detail, /parseTencentMeeting/)
+  assert.match(detail, /bodyNotes/)
+  assert.match(detail, /stripMeetingDetails/)
+  for (const local of ['SeriesDialog.vue', 'OccurrenceDialog.vue']) {
+    const dialog = src('src', 'components', local)
+    assert.match(dialog, /import MeetingBlock from '\.\/MeetingBlock\.vue'/, `${local} must import MeetingBlock`)
+    assert.match(dialog, /<MeetingBlock/, `${local} must render the meeting block`)
+    assert.match(dialog, /:notes="(draft|occurrence)\.notes"/, `${local} must pass the notes`)
+  }
+  // A local plan has no separate location column: the title/notes carry it.
+  const series = src('src', 'components', 'SeriesDialog.vue')
+  assert.match(series, /:notes="draft\.notes" :title="draft\.title"/)
 
   const store = src('src', 'stores', 'planner.js')
   assert.match(store, /async joinMeeting\(url\)[\s\S]{0,120}OpenMeetingURL/)

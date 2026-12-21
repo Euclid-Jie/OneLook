@@ -16,6 +16,8 @@ export const EMPTY_SETTINGS = {
   launchAtStartup: false,
   theme: 'system',
   readCalendarIds: [],
+  aiBaseUrl: '',
+  aiModel: '',
 }
 
 export const SYNC_INTERVAL_RANGE = { min: 1, max: 24 * 60 }
@@ -28,7 +30,7 @@ export const THEMES = [
 ]
 
 // PASSWORD_FIELDS are write-only: they are never prefilled from GetSettings.
-export const PASSWORD_FIELDS = ['wecomPassword', 'icloudPassword']
+export const PASSWORD_FIELDS = ['wecomPassword', 'icloudPassword', 'aiApiKey']
 
 // toForm maps a GetSettings payload to the form state.
 export function toForm(settings) {
@@ -45,11 +47,16 @@ export function toForm(settings) {
     launchAtStartup: Boolean(source.launchAtStartup),
     theme: source.theme || 'system',
     readCalendarIds: Array.isArray(source.readCalendarIds) ? [...source.readCalendarIds] : [],
+    // AI chat endpoint (OpenAI-compatible); the key is write-only.
+    aiBaseUrl: source.aiBaseUrl || '',
+    aiModel: source.aiModel || '',
     // Always empty: a stored password is only reported through the flags.
     wecomPassword: '',
     icloudPassword: '',
+    aiApiKey: '',
     wecomPasswordStored: Boolean(source.wecomPasswordStored),
     icloudPasswordStored: Boolean(source.icloudPasswordStored),
+    aiKeyStored: Boolean(source.aiKeyStored),
   }
 }
 
@@ -68,6 +75,8 @@ export function toPayload(form) {
     launchAtStartup: Boolean(form.launchAtStartup),
     theme: trim(form.theme) || 'system',
     readCalendarIds: Array.isArray(form.readCalendarIds) ? [...form.readCalendarIds] : [],
+    aiBaseUrl: trim(form.aiBaseUrl),
+    aiModel: trim(form.aiModel),
   }
   for (const field of PASSWORD_FIELDS) {
     const value = form[field]

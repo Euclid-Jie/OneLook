@@ -482,6 +482,40 @@ void reload
           </div>
         </fieldset>
 
+        <fieldset class="field-group" data-testid="ai-settings">
+          <legend>AI 对话新建（OpenAI 兼容接口）</legend>
+          <label class="field">
+            <span>接口地址</span>
+            <input
+              v-model="form.aiBaseUrl"
+              type="url"
+              placeholder="https://api.deepseek.com/v1"
+              data-testid="ai-base-url"
+            />
+          </label>
+          <div class="field-row">
+            <label class="field">
+              <span>对话模型 ID</span>
+              <input v-model="form.aiModel" type="text" placeholder="deepseek-flash" data-testid="ai-model" />
+            </label>
+          </div>
+          <label class="field">
+            <span>API Key</span>
+            <input
+              v-model="form.aiApiKey"
+              type="password"
+              autocomplete="new-password"
+              :placeholder="passwordPlaceholder(form.aiKeyStored)"
+              data-testid="ai-api-key"
+            />
+          </label>
+          <p class="dialog-hint">
+            走 OpenAI 兼容的 <code>/chat/completions</code>（在接口地址后自动补上）。
+            API Key 只写进 Windows 凭据（DPAPI），不回显、不进数据库与日志；接口地址限 https，明文 http 只允许回环。
+            AI 只会给出日程建议，打开「新建计划」确认后才保存。
+          </p>
+        </fieldset>
+
         <p v-if="testResult" class="notice" data-testid="test-result">
           {{ testSource === 'wecom' ? '企业微信' : 'iCloud' }}：{{ testResultLine(testResult) }}
         </p>

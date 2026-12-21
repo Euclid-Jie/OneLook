@@ -6,12 +6,16 @@ import { toDateKey } from './weekView.js'
 
 export const MAX_TITLE = 200
 
-// emptyDraft builds a new plan; `prefill` comes from a click on empty space.
+// emptyDraft builds a new plan; `prefill` comes from a click on empty space or
+// from an LLM schedule proposal: title / notes / rrule are all optional prefill
+// fields so the dialog opens with what the proposal already knows.
 export function emptyDraft(prefill = {}) {
   const startDate = prefill.startDate || toDateKey(new Date())
+  const rule = prefill.rrule ? parseRRule(prefill.rrule) : null
+  const byDay = prefill.byDay || (rule && rule.byDay.length ? rule.byDay : [weekdayCode(startDate)])
   return {
-    title: '',
-    notes: '',
+    title: typeof prefill.title === 'string' ? prefill.title : '',
+    notes: typeof prefill.notes === 'string' ? prefill.notes : '',
     category: '',
     // Project attribution: "" means 未分组. A prefill from the sidebar carries
     // the currently selected project so a plan never lands in a hidden bucket.
@@ -20,12 +24,12 @@ export function emptyDraft(prefill = {}) {
     startDate,
     defaultTime: prefill.defaultTime || '09:00',
     durationMinutes: prefill.durationMinutes > 0 ? prefill.durationMinutes : 30,
-    preset: prefill.preset || 'none',
-    interval: prefill.interval || 1,
-    byDay: prefill.byDay || [weekdayCode(startDate)],
-    monthDay: prefill.monthDay || (parseDate(startDate) || new Date()).getDate(),
-    ordinal: prefill.ordinal || 1,
-    end: prefill.end || { mode: 'never', until: '', count: 12 },
+    preset: rule ? rule.preset : prefill.preset || 'none',
+    interval: rule ? rule.interval : prefill.interval || 1,
+    byDay,
+    monthDay: rule && rule.monthDay ? rule.monthDay : prefill.monthDay || (parseDate(startDate) || new Date()).getDate(),
+    ordinal: rule ? rule.ordinal : prefill.ordinal || 1,
+    end: rule ? rule.end : prefill.end || { mode: 'never', until: '', count: 12 },
     timezone: prefill.timezone || 'Asia/Shanghai',
   }
 }
