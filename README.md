@@ -1,129 +1,122 @@
+<div align="center">
+
+<img src="onelook-icon.svg" alt="OneLook" width="72" height="72" />
+
 # OneLook
 
-Windows 托盘日程软件：本地计划写进 iCloud「Sp Sync」日历，手机端只读查看；企业微信和其它 iCloud 日历只读显示。
+**轻量级 Windows 托盘日程聚合软件 — 本地 SQLite 为唯一编辑源**
 
-Go + Wails v2 + Vue 3 + FullCalendar，单文件 exe，本地 SQLite 是唯一编辑源。
+[![Release](https://img.shields.io/github/v/release/Euclid-Jie/OneLook?color=blue)](https://github.com/Euclid-Jie/OneLook/releases)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![Platform](https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D6?logo=windows)](https://github.com/Euclid-Jie/OneLook/releases)
+[![Wails v2](https://img.shields.io/badge/Built%20with-Wails%20v2%20%2B%20Go%20%2B%20Vue%203-42b883)](https://wails.io)
 
-## 功能
+**简体中文** | [English](README_EN.md)
 
-- **周视图**：FullCalendar timeGrid，本地计划可拖拽/改期；外部日历事件按所属日历的颜色浅色只读。时间重叠的日程并排分栏，不会互相叠压。
-- **循环计划**：本地存 RRULE，只把未来两周的 occurrence 物化成独立 VEVENT；不写 RRULE 到 iCloud。
-- **单次调整**：移动一次、跳过/恢复本次；UID 不变，不产生副本。
-- **点击**：左键单击本地计划直接打开「编辑整个系列」；右键弹五项菜单（编辑本次 / 编辑系列 / 跳过本次 / 恢复本次 / 删除系列）。外部只读事件左键看详情，没有菜单。
-- **项目归档**：系列归属某个项目；侧栏展开项目查看任务，归档/恢复一键切换；周视图永远显示全部日程（项目是收纳，不是筛选）。
-- **只读日历**：企业微信、iCloud 其它日历只读；日历颜色可手动覆盖。
-- **订阅 ICS**：设置里粘一个 `.ics` 链接（节假日、赛程、别人共享的日历）即可只读订阅；条件 GET（ETag / Last-Modified），未变化时一个 304 就结束；解析失败保留旧缓存，只把错误记在那个订阅上。
-- **同步**：按间隔读取外部日历 → 物化窗口 → 只写 `onelook-*` 到写日历；指纹短路、412 重试、`pending_deletes` 重试、手机删除回读。
-- **腾讯会议**：从外部日程描述识别会议号/密码/邀请链接，校验后一键入会。
-- **托盘**：左键点击图标直接显示并聚焦窗口，右键弹菜单；关闭窗口隐藏到托盘、三态图标、单实例、开机启动、DPAPI 存密码、文件日志、退出时 JSON 导出。
+</div>
 
-## 打包（Windows）
+---
+
+**OneLook** 是一款单文件 Windows 托盘日程应用：将本地计划单向同步至 iCloud「Sp Sync」日历供手机端只读查看，同时聚合显示企业微信、其它 iCloud 日历和任意 `.ics` 订阅日历。基于 **Go + Wails v2 + Vue 3 + FullCalendar** 构建，本地 SQLite 为唯一编辑源，零外部运行依赖。
+
+## 核心功能
+
+- **周视图**：FullCalendar `timeGrid`，本地计划可直接拖拽改期；外部日历按所属日历颜色浅色只读展示；重叠日程自动并排分栏，互不叠压。
+- **循环计划**：本地保存 RRULE，只把未来两周的 occurrence 物化成独立 VEVENT 写入 iCloud，不向 iCloud 写复杂 RRULE。
+- **单次调整**：支持移动单次、跳过/恢复本次；UID 保持不变，不产生重复副本。
+- **直觉化交互**：左键单击本地计划直接编辑整个系列；右键弹出五项菜单（编辑本次 / 编辑系列 / 跳过本次 / 恢复本次 / 删除系列）；外部只读事件左键查看详情。
+- **项目归档**：系列可归属指定项目，侧栏展开查看任务并支持一键归档/恢复；周视图始终呈现全部日程（项目仅作收纳，不做筛选）。
+- **多源只读日历**：支持聚合企业微信、iCloud 其它日历，并可自定义覆盖显示颜色。
+- **订阅 ICS**：粘贴 `.ics` 链接（节假日、赛程、共享日历等）即可只读订阅；支持条件 GET（`ETag` / `Last-Modified`），未变化时 304 跳过，解析失败时保留旧缓存。
+- **稳健同步**：定时拉取外部日历 → 窗口物化 → 仅写 `onelook-*` 到写日历；支持指纹短路、412 冲突重试、`pending_deletes` 重试与手机端删除回读。
+- **腾讯会议一键入会**：自动从外部日程描述识别会议号、密码与邀请链接，校验后一键拉起入会。
+- **托盘与安全**：左键点击托盘图标直接唤醒聚焦，右键弹菜单；关闭窗口隐藏至托盘、三态图标、单实例、开机自启、Windows DPAPI 加密存密码、脱敏日志、退出自动 JSON 备份。
+
+---
+
+## 下载与快速开始
+
+前往 [Releases](https://github.com/Euclid-Jie/OneLook/releases) 下载单文件可执行程序 **`OneLook.exe`**，双击即可运行（Windows 10/11 通常已内置 WebView2 Runtime）：
+
+1. 首次启动后进入 **设置**，填入企业微信 / iCloud 的 CalDAV 地址与账号，点击 **加载日历** 勾选只读日历。
+2. 选择一个 iCloud 日历作为写日历（会自动预选名为 `Sp Sync` 的日历）。
+3. **不填任何账号也能用**：在 **设置 → 订阅 ICS** 粘贴一个 `.ics` 链接，点击 **添加订阅** 即可生效。
+4. 关闭主窗口会隐藏到系统托盘；左键点击托盘图标立即显示窗口，右键菜单可进行同步、设置或退出。
+
+---
+
+## 数据与凭据安全
+
+- 默认数据目录：`%APPDATA%\OneLook\`（可通过环境变量 `ONELOOK_DATA_DIR` 覆盖）
+  - `onelook.db`：本地 SQLite（唯一编辑源）
+  - `onelook-export.json`：退出时自动导出的 JSON 备份
+  - `onelook.log`：诊断日志（已自动脱敏、带大小上限）
+  - `secrets\`：通过 Windows DPAPI 加密保存的凭据
+- **密码只走 DPAPI**，绝不写入 SQLite、日志或导出文件。
+
+---
+
+## 从源码构建（Windows）
 
 ### 环境要求
 
-- Windows 10 / 11
+- Windows 10 / 11（含 WebView2 Runtime）
 - Go 1.23+
 - Node.js 18+（含 npm）
-- Wails v2 CLI：
-
-  ```powershell
-  go install github.com/wailsapp/wails/v2/cmd/wails@latest
-  ```
-
-- WebView2 Runtime（Windows 10/11 一般已内置）
-
-检查环境：
+- Wails v2 CLI：`go install github.com/wailsapp/wails/v2/cmd/wails@latest`
 
 ```powershell
+# 检查环境
 go version
 node -v
 wails doctor
 ```
 
-### 一次完整打包
+### 完整打包步骤
 
 ```powershell
 cd OneLook
 
-# 1. 前端依赖（测试和手动构建需要；wails build 也会自动安装）
+# 1. 安装前端依赖（测试与手动构建需要；wails build 也会自动安装）
 npm --prefix frontend install
 
-# 2. 测试
+# 2. 运行测试
 npm --prefix frontend test
 go test ./...
 
-# 3. 打包（前端会被内嵌进 exe）
+# 3. 打包单文件 exe（前端通过 go:embed 内嵌）
 wails build -platform windows/amd64 -ldflags "-H windowsgui"
 ```
 
-产物：`build\bin\OneLook.exe`。单文件，无需额外 DLL；目标机只需要 WebView2。
+产物位于 `build\bin\OneLook.exe`（单文件，无需额外 DLL）。
 
-### 打包注意事项
+### 打包与开发提示
 
-- **打包前先退出正在运行的 OneLook**。exe 被占用时 Wails 会把它改名为 `OneLook.exe~`，新包不会覆盖旧文件。
-- **只跑 `go build ./...` 或 `npm run build` 不算打包**：exe 内嵌 `frontend/dist`，前端改动必须重新执行 `wails build`。
-- 改版本号：改 `wails.json` 的 `info.productVersion`，重新打包后 exe 属性里的版本随之更新；`build/windows/info.json` 只是模板，一般不用动。
-- 修改托盘/窗口图标：`build/windows/icon.ico`、`build/appicon.png`（重生成图标可用 `go run ./tools/icongen`）。
+- **打包前请先退出正在运行的 OneLook**，否则 exe 被占用时 Wails 会将其改名为 `OneLook.exe~`，新包无法覆盖旧文件。
+- **前端改动必须重新执行 `wails build`**：`main.go` 通过 `//go:embed all:frontend/dist` 打包前端，仅跑 `go build ./...` 不会包含最新前端。
+- 修改版本号：更新 `wails.json` 中的 `info.productVersion` 后重新打包。
+- 修改图标：替换 `build/windows/icon.ico`、`build/appicon.png`（可用 `go run ./tools/icongen` 重新生成）。
+- 开发模式（热重载）：`wails dev`；仅构建前端：`npm --prefix frontend run build`。
 
-### 开发模式
-
-```powershell
-wails dev
-```
-
-### 只构建前端
-
-```powershell
-npm --prefix frontend run build   # -> frontend/dist
-```
-
-`main.go` 通过 `//go:embed all:frontend/dist` 把该目录打进 exe。
-
-## 安装与运行
-
-直接运行 `build\bin\OneLook.exe`：
-
-- 首次启动在「设置」里填企业微信 / iCloud 的 CalDAV 地址与账号，点「加载日历」勾选只读日历。
-- 选择一个 iCloud 日历作为写日历（会自动预选名为 `Sp Sync` 的日历）。
-- 不填任何账号也能用：在「设置 → 订阅 ICS」粘一个 `.ics` 链接，点「添加订阅」即刻生效。
-- 关闭窗口只隐藏到托盘；左键点击托盘图标直接显示窗口，右键菜单可打开主窗口、立即同步、设置、退出。
-
-## 数据与凭据
-
-- 数据目录：`%APPDATA%\OneLook\`
-  - `onelook.db`：本地 SQLite（唯一编辑源）
-  - `onelook-export.json`：退出时自动导出的 JSON 备份
-  - `onelook.log`：诊断日志（已脱敏、有大小上限）
-  - `secrets\`：DPAPI 加密的密码
-- 环境变量 `ONELOOK_DATA_DIR` 可覆盖数据目录。
-- 密码只走 DPAPI，不写 SQLite、不写日志、不写导出。
-
-## 测试
-
-```powershell
-npm --prefix frontend test   # node --test：纯函数模型 + UI 契约
-go test ./...
-```
+---
 
 ## 已知限制
 
-- Windows only（Wails、DPAPI、systray）。
-- 手机端只读：在手机上改时间/标题不回传；删除会被回读标记为「手机删除」，不会重建。
-- 只物化未来两周；窗口外的历史行保留但不再更新。
-- **订阅 ICS 是只读的单向通道**：只 GET，不写回，不支持私密（Basic/Digest 认证）的订阅；地址里带账号密码会被拒绝，需要认证的订阅请换成带 token 的只读链接。
-- **订阅地址本身就是凭据**：很多 `.ics` 链接（iCloud「日历共享 → 公开」、Google secret address）把访问权放在 query 里，所以它会明文存在 `onelook.db` 和 `onelook-export.json` 里。日志与错误信息只出现脱敏后的 URL（去掉 query 与 userinfo）。
-- 订阅的整份 `.ics` 都会进缓存（上限 8 MiB），不受「读取窗口 ±4 周」限制。
-- 某些企业微信日历的 CalDAV 对象取不到正文（列表有条目、逐条 GET 404），只能取消勾选。
-- 项目是归档不是筛选：已归档项目目前仍会物化和推送，暂不支持「归档 = 停推」。
-- 只读日历的刷新不会重绘当前周视图：定时同步更新缓存后，点「上一周/下一周」或「立即同步」才看到手机端的新时间（只有本地计划的物化变化会推送 `occurrence:changed`）。
+- **仅支持 Windows**（依赖 Wails、DPAPI、systray）。
+- **手机端只读**：在手机端修改时间或标题不回传；在手机端删除会被回读并标记为“手机删除”，不会重新创建。
+- **两周物化窗口**：循环计划只物化未来两周；窗口外的历史记录保留但不再更新。
+- **订阅 ICS 限制**：只读单向通道（仅 GET），不支持 Basic/Digest 认证或 URL 中携带账号密码，需使用带 token 的只读链接；整份 `.ics` 缓存上限为 8 MiB。日志与报错信息中会自动对订阅 URL 做脱敏处理。
+- 部分企业微信日历的 CalDAV 对象可能列表可见但逐条 GET 返回 404，需取消勾选。
+- 项目归档仅用于侧栏收纳，已归档项目仍会继续物化与推送。
+- 只读日历定时刷新缓存后，需切换周次或点击“立即同步”以重绘当前周视图。
 
-## 技术栈
+---
 
-Go 1.23+ · Wails v2 · Vue 3 · Vite · Pinia · FullCalendar 6 · modernc.org/sqlite · getlantern/systray
+## 技术栈与目录结构
 
-## 目录
+**技术栈**：Go 1.23+ · Wails v2 · Vue 3 · Vite · Pinia · FullCalendar 6 · `modernc.org/sqlite` · `getlantern/systray`
 
-```
+```text
 main.go / app.go / tray.go / window.go / scheduler.go   应用入口、Wails bindings、托盘、同步定时器
 internal/caldav     CalDAV 发现、只读抓取、写入边界、颜色归一
 internal/feed       订阅 .ics 的 HTTP GET（条件 GET、大小上限、只读）
@@ -140,6 +133,8 @@ frontend/src        Vue 3 + FullCalendar 周视图与各弹窗
 frontend/test       node --test 测试
 tools/icongen       图标生成
 ```
+
+---
 
 ## License
 
