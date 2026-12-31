@@ -52,10 +52,10 @@ export function sidebarCalendarBadge(calendar) {
 }
 
 // calendarSwatch is the colour painted next to a calendar name: 本地计划 uses
-// the ink of the local plans themselves, every external calendar uses the
-// colour the server publishes (or its stable fallback).
+// the rail colour of the local slips themselves, every external calendar uses
+// the colour the server publishes (or its stable fallback).
 export function calendarSwatch(calendar) {
   if (!calendar) return swatchForCalendar('', '')
-  if (calendar.local || calendar.source === 'local') return 'var(--ol-ink)'
+  if (calendar.local || calendar.source === 'local') return 'var(--ol-event-local-rail)'
   return swatchForCalendar(calendar.id, calendar.color)
 }

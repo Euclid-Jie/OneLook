@@ -55,8 +55,12 @@
   --ol-focus: #b5431b;
 
   /* ---- plans & read-only calendars ---- */
-  --ol-event-local-bg: #141a18;
-  --ol-event-local-text: #f7faf6;
+  /* Local plans are a pale green wash with a 3px ink rail, not a black block:
+   * the grid stays paper, and the rail + weight still say "this one is yours". */
+  --ol-event-local-bg: #dbe6dc;
+  --ol-event-local-text: #141a18;
+  --ol-event-local-rail: #141a18;
+  --ol-event-local-hover: #cfdccf;
   --ol-load-fill: #4c5a53;
   /* Tencent Meeting blue: the one product mark in the grid. */
   --ol-meeting: #2e7cf6;
@@ -100,6 +104,8 @@
   --ol-focus: #ff8a5c;
   --ol-event-local-bg: #e9eee9;
   --ol-event-local-text: #101413;
+  --ol-event-local-rail: #e9eee9;
+  --ol-event-local-hover: #f2f6f1;
   --ol-load-fill: #a8b4ad;
   --ol-meeting: #5b93ff;
   --ol-shadow-1: 0 1px 0 rgba(0, 0, 0, 0.35);
@@ -131,6 +137,8 @@
     --ol-focus: #ff8a5c;
     --ol-event-local-bg: #e9eee9;
     --ol-event-local-text: #101413;
+    --ol-event-local-rail: #e9eee9;
+    --ol-event-local-hover: #f2f6f1;
     --ol-load-fill: #a8b4ad;
     --ol-meeting: #5b93ff;
     --ol-shadow-1: 0 1px 0 rgba(0, 0, 0, 0.35);
@@ -1116,10 +1124,15 @@ ul.notice {
   }
 }
 
-/* Local plans: solid ink, the only fully saturated block in the grid. */
+/* Local plans: a pale paper-green slip with a 3px ink rail on the left — the
+ * same grammar as an external slip, so the title is read as text instead of
+ * white-on-black. The rail is what marks the slip as yours. */
 .week-calendar .ol-event-local {
   background: var(--ol-event-local-bg);
-  border: 0;
+  border-style: solid;
+  border-width: 0 0 0 3px;
+  border-color: var(--ol-event-local-rail);
+  border-radius: var(--ol-radius-sm);
   color: var(--ol-event-local-text);
   cursor: pointer;
 }
@@ -1129,13 +1142,13 @@ ul.notice {
 }
 
 .week-calendar .ol-event-local:hover {
-  filter: brightness(1.14);
+  background: var(--ol-event-local-hover);
 }
 
 /* A moved occurrence keeps its slot but gains a hairline inner frame. */
 .week-calendar .ol-event-overridden .ol-chip {
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.5);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 55%, transparent);
+  box-shadow: inset 0 0 0 1px rgba(20, 26, 24, 0.28);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 28%, transparent);
 }
 
 /* External events: a soft wash of their calendar colour + a 3px colour rail.

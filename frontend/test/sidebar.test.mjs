@@ -106,8 +106,8 @@ test('sidebar row helpers never render an empty label', () => {
 })
 
 test('a calendar row always has a colour: server value, else a stable fallback', () => {
-  // 本地计划 is painted with the ink of the local plans themselves.
-  assert.equal(calendarSwatch(LOCAL_CALENDAR), 'var(--ol-ink)')
+  // 本地计划 is painted with the rail colour of the local slips themselves.
+  assert.equal(calendarSwatch(LOCAL_CALENDAR), 'var(--ol-event-local-rail)')
   // The server colour wins (iCloud sends one once discovery asks the Apple ns).
   assert.equal(calendarSwatch(ICLOUD_READ), '#34a853')
   // WeCom publishes none: the fallback is stable, not random.
